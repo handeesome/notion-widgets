@@ -62,7 +62,8 @@ async function getWeather(location, token) {
 
 async function fetchCaiyun(location, token) {
   const endpoint = `https://api.caiyunapp.com/v2.6/${encodeURIComponent(token)}/${location.caiyunCoordinates}/weather?dailysteps=2&hourlysteps=1&unit=metric`;
-  const data = await requestWeatherJson(endpoint, { redirect: "error" });
+  // Workers supports manual redirect handling. The JSON helper rejects 3xx responses.
+  const data = await requestWeatherJson(endpoint, { redirect: "manual" });
   if (data.status !== "ok") throw new Error("Caiyun weather request failed");
 
   const updatedAt = Date.now();

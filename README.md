@@ -50,7 +50,7 @@ python -m http.server 4174
 
 本仓库的对话卡组个人域名地址为 <https://www.ducenhan.com/widgets/questions/>。跨设备使用时，请在 Notion `/embed` 中粘贴 Supabase 初始化生成的完整专属链接（带 `id`）；不要把真实题库 ID 提交到仓库。
 
-个人域名的天气卡片通过同域 Worker 取数。配置 Worker secret `CAIYUN_WEATHER_TOKEN` 后优先使用彩云天气，缺少凭证或请求失败时回退到 Open-Meteo。纯静态托管和上述本地静态预览直接使用免密钥的 Open-Meteo。详见[天气组件文档](./weather/README.md)。
+个人域名的天气卡片通过同域 Worker 取数。生产环境配置 Worker Secret `CAIYUN_WEATHER_TOKEN` 后优先使用彩云天气。缺少凭证、请求失败或上游返回重定向时，由 Worker 改用 Open-Meteo。纯静态托管和上述本地静态预览直接使用免密钥的 Open-Meteo。详见[天气组件文档](./weather/README.md)。
 
 `gallery` 和 `questions` 的云端功能使用 Supabase，浏览器端配置只应包含 publishable key；不要提交 `service_role` key、数据库密码或其他密钥。对话卡组不带 `id` 时无需数据库。
 

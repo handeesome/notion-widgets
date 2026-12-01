@@ -29,6 +29,6 @@ Notion 嵌入地址是 <https://www.ducenhan.com/widgets/weather/>。页面向�
 
 1. 申请具有 v2.6 综合接口权限的彩云天气 Token。参见[彩云天气综合接口文档](https://docs.caiyunapp.com/weather-api/v2/v2.6/6-weather.html)。
 2. 在 Cloudflare 的 `notion-widgets` Worker 设置中添加名为 `CAIYUN_WEATHER_TOKEN` 的 Secret。
-3. 发布后访问上述两个 API 地址。响应中的 `source` 为 `caiyun` 表示彩云天气已生效。Worker 每 10 分钟更新缓存，无凭证或彩云天气请求失败时使用 Open-Meteo。
+3. 发布后访问上述两个 API 地址。响应中的 `source` 为 `caiyun` 表示彩云天气已生效，已有缓存最多需要 10 分钟刷新。无凭证或彩云天气返回重定向、请求失败时，Worker 使用 Open-Meteo。
 
 本仓库 `main` 的推送触发 Cloudflare 独立构建发布。详见[独立部署与回退](../docs/independent-deployment.md)。
