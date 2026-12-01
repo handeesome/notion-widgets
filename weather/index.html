@@ -6,10 +6,10 @@
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#191919" />
     <title>Xiamen &amp; Ningbo Weather</title>
-    <link rel="stylesheet" href="./styles.css?v=3" />
+    <link rel="stylesheet" href="./styles.css?v=4" />
   </head>
   <body>
-    <main class="widget" aria-label="Current weather in Xiamen and Ningbo">
+    <main class="widget" aria-label="Weather in Xiamen and Ningbo">
       <div class="weather-stack">
         <section class="weather" data-weather="xiamen" aria-live="polite" aria-busy="true">
           <div class="place" aria-hidden="true">
@@ -19,9 +19,14 @@
 
           <div class="weather-icon" data-weather-icon aria-hidden="true"></div>
 
-          <div class="conditions">
-            <p class="temperature"><span data-temperature>--</span> ºC</p>
-            <p class="description" data-description>loading weather</p>
+          <div class="conditions" aria-hidden="true">
+            <p class="temperature"><span data-temperature>--</span> °C</p>
+            <p class="description" data-description>Loading weather</p>
+            <p class="range" data-range hidden>
+              <span>High <span data-high></span>°</span>
+              <span>Low <span data-low></span>°</span>
+            </p>
+            <p class="freshness" data-freshness hidden></p>
           </div>
           <p class="sr-only" data-status>Loading current weather for Xiamen.</p>
         </section>
@@ -34,15 +39,24 @@
 
           <div class="weather-icon" data-weather-icon aria-hidden="true"></div>
 
-          <div class="conditions">
-            <p class="temperature"><span data-temperature>--</span> ºC</p>
-            <p class="description" data-description>loading weather</p>
+          <div class="conditions" aria-hidden="true">
+            <p class="temperature"><span data-temperature>--</span> °C</p>
+            <p class="description" data-description>Loading weather</p>
+            <p class="range" data-range hidden>
+              <span>High <span data-high></span>°</span>
+              <span>Low <span data-low></span>°</span>
+            </p>
+            <p class="freshness" data-freshness hidden></p>
           </div>
           <p class="sr-only" data-status>Loading current weather for Ningbo.</p>
         </section>
+        <footer class="attribution">
+          <a data-attribution="caiyun" href="https://www.caiyunapp.com/" target="_blank" rel="noopener noreferrer" hidden>Caiyun Weather</a>
+          <a data-attribution="open-meteo" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" hidden>Open-Meteo</a>
+        </footer>
       </div>
     </main>
 
-    <script src="./app.js?v=8" defer></script>
+    <script src="./app.js?v=9" type="module"></script>
   </body>
 </html>

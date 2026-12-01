@@ -1,6 +1,6 @@
 # Xiamen & Ningbo Weather Widget
 
-一个为 Notion 准备的厦门与宁波实时天气小组件：厦门在上，宁波紧接在下。视觉布局复刻了参考的 Indify 横向天气卡片，但不包含 Indify 水印、设置按钮或追踪脚本。
+厦门在上，宁波在下。每张卡片显示实时气温、天气状况，以及北京时间当天预报的最高和最低气温，单位为摄氏度。
 
 ## 本地预览
 
@@ -9,22 +9,26 @@ cd weather
 python -m http.server 4173
 ```
 
-然后打开 `http://localhost:4173`。
+然后打开 `http://localhost:4173`。静态预览直接从 Open-Meteo 取数，无需 API 密钥。
 
 ## 嵌入 Notion
 
-1. 将这三个前端文件部署到任意静态托管服务：`index.html`、`styles.css`、`app.js`。
+1. 使用下文的个人域名地址，或把 `index.html`、`styles.css`、`app.js`、`weather-api.mjs` 一起放到静态托管服务。
 2. 在 Notion 中输入 `/embed`，粘贴部署后的 HTTPS 地址。
 3. 推荐嵌入尺寸为 **442 × 300 px**。
 
 默认跟随系统深浅色主题。也可以在地址末尾加入 `?theme=dark` 或 `?theme=light` 固定主题。
 
-天气数据来自 [Open-Meteo](https://open-meteo.com/)，每 10 分钟自动刷新；不需要 API Key。
+组件每 10 分钟刷新一次。天气服务暂时不可用时，可显示 3 小时内最近一次成功的数据，并标注更新时间。北京时间跨日后会隐藏前一天的最高和最低气温，直到获取当天预报。
 
 ## 个人域名托管
 
-独立 Cloudflare Worker notion-widgets 直接提供 https://www.ducenhan.com/widgets/weather/，可用于 Notion 嵌入，无需跳转到 github.io。本仓库 main 的推送独立构建发布，个人网站不再保存组件副本或同步资源，天气数据仍来自 Open-Meteo。
+Notion 嵌入地址是 <https://www.ducenhan.com/widgets/weather/>。页面向同域的 `/widgets/weather/api/xiamen` 和 `/widgets/weather/api/ningbo` 请求天气，由 Cloudflare Worker `notion-widgets` 访问上游服务。纯静态托管时，浏览器直接访问 [Open-Meteo](https://open-meteo.com/)。
 
-## 独立部署准备
+### 启用彩云天气
 
-仓库根目录已提供独立 Cloudflare Worker 配置与资源打包命令，路径仍为 /widgets/weather/。独立 Worker 和现有域名的 /widgets/* 路由已上线，原链接与数据不变；Cloudflare Git 已连接 main，后续 push 到组件仓库即可触发独立构建部署。详见 [独立部署与回退](../docs/independent-deployment.md)。
+1. 申请具有 v2.6 综合接口权限的彩云天气 Token。参见[彩云天气综合接口文档](https://docs.caiyunapp.com/weather-api/v2/v2.6/6-weather.html)。
+2. 在 Cloudflare 的 `notion-widgets` Worker 设置中添加名为 `CAIYUN_WEATHER_TOKEN` 的 Secret。
+3. 发布后访问上述两个 API 地址。响应中的 `source` 为 `caiyun` 表示彩云天气已生效。Worker 每 10 分钟更新缓存，无凭证或彩云天气请求失败时使用 Open-Meteo。
+
+本仓库 `main` 的推送触发 Cloudflare 独立构建发布。详见[独立部署与回退](../docs/independent-deployment.md)。

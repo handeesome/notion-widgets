@@ -1,21 +1,15 @@
-const LOCATIONS = [
-  {
-    id: "xiamen",
-    displayName: "Xiamen",
-    latitude: 24.4798,
-    longitude: 118.0819,
-    timezone: "Asia/Shanghai",
-  },
-  {
-    id: "ningbo",
-    displayName: "Ningbo",
-    latitude: 29.8683,
-    longitude: 121.544,
-    timezone: "Asia/Shanghai",
-  },
-];
+import {
+  LOCATIONS, REFRESH_INTERVAL_MS, TIMEZONE, fetchOpenMeteo, getForecastDate,
+  isUsableWeather, requestWeatherJson,
+} from "./weather-api.mjs";
 
-const REFRESH_INTERVAL_MS = 10 * 60 * 1000;
+const timeFormat = new Intl.DateTimeFormat("en-GB", {
+  timeZone: TIMEZONE,
+  hour: "2-digit",
+  minute: "2-digit",
+});
+const cards = [];
+let useDirectWeather = false;
 
 applyThemePreference();
 
@@ -25,18 +19,21 @@ for (const location of LOCATIONS) {
     root,
     temperature: root.querySelector("[data-temperature]"),
     description: root.querySelector("[data-description]"),
+    range: root.querySelector("[data-range]"),
+    high: root.querySelector("[data-high]"),
+    low: root.querySelector("[data-low]"),
+    freshness: root.querySelector("[data-freshness]"),
     icon: root.querySelector("[data-weather-icon]"),
     status: root.querySelector("[data-status]"),
   };
 
-  renderIcon(elements.icon, "cloud", true);
-  loadCachedWeather(location, elements);
-  refreshWeather(location, elements);
-  window.setInterval(
-    () => refreshWeather(location, elements),
-    REFRESH_INTERVAL_MS,
-  );
+  const card = { location, elements, weather: loadCachedWeather(location) };
+  cards.push(card);
+  renderCard(card);
 }
+
+refreshAll();
+window.setInterval(refreshAll, REFRESH_INTERVAL_MS);
 
 function applyThemePreference() {
   const theme = new URLSearchParams(window.location.search).get("theme");
@@ -45,83 +42,119 @@ function applyThemePreference() {
   }
 }
 
-function buildEndpoint(location) {
-  const params = new URLSearchParams({
-    latitude: location.latitude,
-    longitude: location.longitude,
-    current: "temperature_2m,weather_code,is_day",
-    timezone: location.timezone,
-  });
-
-  return `https://api.open-meteo.com/v1/forecast?${params}`;
+function refreshAll() {
+  for (const card of cards) {
+    if (card.weather) renderCard(card);
+    refreshWeather(card);
+  }
 }
 
-async function refreshWeather(location, elements) {
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 8000);
+async function fetchWeather(location) {
+  if (!useDirectWeather) {
+    const weather = await requestWeatherJson(`./api/${location.id}`, { timeoutMs: 12000, allowMissing: true });
+    if (weather) return weather;
+    useDirectWeather = true;
+  }
+  return fetchOpenMeteo(location);
+}
 
+async function refreshWeather(card) {
+  const { location, elements } = card;
   try {
-    const response = await fetch(buildEndpoint(location), {
-      signal: controller.signal,
-      cache: "no-store",
-    });
-
-    if (!response.ok) {
-      throw new Error(`Weather request failed with ${response.status}`);
+    const weather = await fetchWeather(location);
+    if (!isUsableWeather(weather) || weather.forecastDate !== getForecastDate()) {
+      throw new Error("Incomplete weather data");
     }
-
-    const data = await response.json();
-    const current = data.current;
-
-    if (!current || !Number.isFinite(current.temperature_2m)) {
-      throw new Error("Weather response is missing current conditions");
-    }
-
-    const weather = {
-      temperature: Math.round(current.temperature_2m),
-      code: Number(current.weather_code),
-      isDay: Number(current.is_day) === 1,
-      updatedAt: Date.now(),
-    };
-
-    localStorage.setItem(getCacheKey(location), JSON.stringify(weather));
-    renderWeather(location, elements, weather);
+    card.weather = weather;
+    saveCachedWeather(location, weather);
   } catch (error) {
-    const hasReading = elements.temperature.textContent !== "--";
-    if (!hasReading) {
-      elements.description.textContent = "weather unavailable";
-      elements.status.textContent = `Current weather for ${location.displayName} is temporarily unavailable.`;
-    }
+    if (card.weather) card.weather.stale = true;
     console.warn(`Could not refresh ${location.displayName} weather:`, error);
   } finally {
-    window.clearTimeout(timeout);
     elements.root.setAttribute("aria-busy", "false");
+    renderCard(card);
   }
 }
 
 function getCacheKey(location) {
-  return `${location.id}-weather-current-v1`;
+  return `${location.id}-weather-v2`;
 }
 
-function loadCachedWeather(location, elements) {
+function loadCachedWeather(location) {
   try {
-    const weather = JSON.parse(localStorage.getItem(getCacheKey(location)));
-    const isRecent = Date.now() - weather.updatedAt < 3 * 60 * 60 * 1000;
-    if (isRecent && Number.isFinite(weather.temperature)) {
-      renderWeather(location, elements, weather);
-    }
+    return JSON.parse(localStorage.getItem(getCacheKey(location)));
   } catch {
-    // A missing or malformed cache should never prevent a fresh request.
+    return null;
   }
 }
 
-function renderWeather(location, elements, weather) {
-  const condition = getCondition(weather.code);
-  elements.temperature.textContent = weather.temperature;
-  elements.description.textContent = condition.description;
-  elements.status.textContent = `${weather.temperature} degrees Celsius and ${condition.description} in ${location.displayName}.`;
-  renderIcon(elements.icon, condition.icon, weather.isDay);
-  elements.root.dataset.ready = "true";
+function saveCachedWeather(location, weather) {
+  try {
+    localStorage.setItem(getCacheKey(location), JSON.stringify(weather));
+  } catch {
+    // An embedded page can have storage disabled and still show live data.
+  }
+}
+
+function renderCard(card) {
+  const { location, elements, weather } = card;
+  const hasWeather = isUsableWeather(weather);
+  const hasTodayRange = hasWeather && weather.forecastDate === getForecastDate();
+
+  elements.range.hidden = !hasTodayRange;
+  elements.freshness.hidden = true;
+  if (hasWeather) {
+    const condition = weather.source === "caiyun" ? getCaiyunCondition(weather.code) : getCondition(weather.code);
+    const temperature = Math.round(weather.temperature);
+    elements.temperature.textContent = temperature;
+    elements.description.textContent = condition.description;
+    let status = `${location.displayName}: ${temperature} degrees Celsius, ${condition.description}.`;
+
+    if (hasTodayRange) {
+      const high = Math.round(weather.high);
+      const low = Math.round(weather.low);
+      elements.high.textContent = high;
+      elements.low.textContent = low;
+      status += ` Today's high ${high}, low ${low} degrees Celsius.`;
+    }
+
+    if (weather.stale || Date.now() - weather.updatedAt >= REFRESH_INTERVAL_MS) {
+      const label = `Last updated ${timeFormat.format(weather.updatedAt)}`;
+      elements.freshness.textContent = label;
+      elements.freshness.hidden = false;
+      status += ` ${label} China time.`;
+    }
+
+    elements.status.textContent = status;
+    renderIcon(elements.icon, condition.icon, weather.isDay);
+    elements.root.dataset.ready = "true";
+  } else {
+    elements.temperature.textContent = "--";
+    if (weather || elements.root.getAttribute("aria-busy") === "false") {
+      elements.description.textContent = "Weather unavailable";
+      elements.status.textContent = `Weather unavailable for ${location.displayName}.`;
+    }
+    renderIcon(elements.icon, "cloud", true);
+    delete elements.root.dataset.ready;
+  }
+
+  elements.root.dataset.source = hasWeather ? weather.source : "";
+  for (const attribution of document.querySelectorAll("[data-attribution]")) {
+    attribution.hidden = !cards.some(({ elements }) => elements.root.dataset.source === attribution.dataset.attribution);
+  }
+}
+
+function getCaiyunCondition(code) {
+  if (code === "CLEAR_DAY" || code === "CLEAR_NIGHT") return getCondition(0);
+  if (code === "PARTLY_CLOUDY_DAY" || code === "PARTLY_CLOUDY_NIGHT") return getCondition(2);
+  if (code === "CLOUDY") return getCondition(3);
+  if (code === "FOG") return getCondition(45);
+  if (code?.endsWith("_HAZE")) return { description: "haze", icon: "fog" };
+  if (code === "DUST" || code === "SAND") return { description: code.toLowerCase(), icon: "fog" };
+  if (code?.endsWith("_RAIN")) return getCondition({ LIGHT_RAIN: 61, MODERATE_RAIN: 63 }[code] ?? 65);
+  if (code?.endsWith("_SNOW")) return getCondition({ LIGHT_SNOW: 71, MODERATE_SNOW: 73 }[code] ?? 75);
+  if (code === "WIND") return { description: "windy", icon: "cloud" };
+  return getCondition();
 }
 
 function getCondition(code) {

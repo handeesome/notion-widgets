@@ -18,6 +18,8 @@
 
 生产配置显式关闭 workers.dev 与预览 URL，只通过原有个人域名的组件路径提供服务，避免不同发布方式改变入口设置。
 
+`worker.mjs` 处理 `/widgets/weather/api/*`，其他组件资源仍由 Worker 静态资源提供。生产环境可设置 `CAIYUN_WEATHER_TOKEN` Secret 来优先使用彩云天气。未设置时由 Worker 向 Open-Meteo 取数。配置和验证步骤见[天气组件文档](../weather/README.md)。
+
 `scripts/build-widgets.mjs` 从 Git 已跟踪文件生成 `dist/widgets/{questions,gallery,weather}/`，只打包浏览器资源，排除测试、SQL、文档和忽略文件。`dist` 不提交。可运行 `npm run build`、`npm run deploy:check` 检查打包与 Wrangler 配置。
 
 ## 切换及验证

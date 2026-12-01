@@ -7,7 +7,7 @@
 | 目录 | 说明 | 数据来源 / 依赖 | 详细文档 |
 | --- | --- | --- | --- |
 | [`gallery/`](./gallery/) | 支持多种布局、自动播放和在线配置的图片画廊 | Supabase、Supabase JS CDN | [Gallery Widget](./gallery/README.md) |
-| [`weather/`](./weather/) | 展示厦门与宁波实时天气的双城天气卡片 | Open-Meteo | [Weather Widget](./weather/README.md) |
+| [`weather/`](./weather/) | 厦门与宁波的实时天气及当天最高、最低气温 | 彩云天气（配置后优先），Open-Meteo 备用 | [Weather Widget](./weather/README.md) |
 | [`questions/`](./questions/) | 小巧的单入口抽牌与多张历史卡组、自动保存管理页、跨设备同步 | Supabase、Supabase JS CDN；可选本地存储模式 | [对话卡组](./questions/README.md) |
 
 ## 本地预览
@@ -50,7 +50,9 @@ python -m http.server 4174
 
 本仓库的对话卡组个人域名地址为 <https://www.ducenhan.com/widgets/questions/>。跨设备使用时，请在 Notion `/embed` 中粘贴 Supabase 初始化生成的完整专属链接（带 `id`）；不要把真实题库 ID 提交到仓库。
 
-`weather` 不需要 API Key。`gallery` 和 `questions` 的云端功能使用 Supabase，浏览器端配置只应包含 publishable key；不要提交 `service_role` key、数据库密码或其他密钥。对话卡组不带 `id` 时无需数据库。
+个人域名的天气卡片通过同域 Worker 取数。配置 Worker secret `CAIYUN_WEATHER_TOKEN` 后优先使用彩云天气，缺少凭证或请求失败时回退到 Open-Meteo。纯静态托管和上述本地静态预览直接使用免密钥的 Open-Meteo。详见[天气组件文档](./weather/README.md)。
+
+`gallery` 和 `questions` 的云端功能使用 Supabase，浏览器端配置只应包含 publishable key；不要提交 `service_role` key、数据库密码或其他密钥。对话卡组不带 `id` 时无需数据库。
 
 ## 项目结构
 
@@ -61,6 +63,7 @@ Notion_Widgets/
 ├── questions/         # 对话卡组、独立 Dashboard 与云端初始化脚本
 ├── scripts/          # 独立部署资源打包
 ├── docs/             # 部署切换与回退说明
+├── worker.mjs        # 同域天气 API
 ├── wrangler.jsonc    # 独立 Worker 和路径路由
 ├── package.json      # Node 22+ 的构建与部署命令
 ├── AGENTS.md          # 项目维护约定
