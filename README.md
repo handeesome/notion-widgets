@@ -7,7 +7,7 @@
 | 目录 | 说明 | 数据来源 / 依赖 | 详细文档 |
 | --- | --- | --- | --- |
 | [`gallery/`](./gallery/) | 支持多种布局、自动播放和在线配置的图片画廊 | Supabase、Supabase JS CDN | [Gallery Widget](./gallery/README.md) |
-| [`weather/`](./weather/) | 厦门与宁波的实时天气及当天最高、最低气温 | 彩云天气（配置后优先），Open-Meteo 备用 | [Weather Widget](./weather/README.md) |
+| [`weather/`](./weather/) | 厦门与宁波的实时天气及当天最高、最低气温，显示天气不可用时每 5 秒自动重试 | 彩云天气（配置后优先），Open-Meteo 备用 | [Weather Widget](./weather/README.md) |
 | [`questions/`](./questions/) | 小巧的单入口抽牌与多张历史卡组、自动保存管理页、跨设备同步 | Supabase、Supabase JS CDN；可选本地存储模式 | [对话卡组](./questions/README.md) |
 
 ## 本地预览

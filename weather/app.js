@@ -3,6 +3,8 @@ import {
   isUsableWeather, requestWeatherJson,
 } from "./weather-api.mjs";
 
+const RETRY_INTERVAL_MS = 5000;
+
 const timeFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: TIMEZONE,
   hour: "2-digit",
@@ -30,22 +32,13 @@ for (const location of LOCATIONS) {
   const card = { location, elements, weather: loadCachedWeather(location) };
   cards.push(card);
   renderCard(card);
+  refreshWeather(card);
 }
-
-refreshAll();
-window.setInterval(refreshAll, REFRESH_INTERVAL_MS);
 
 function applyThemePreference() {
   const theme = new URLSearchParams(window.location.search).get("theme");
   if (theme === "light" || theme === "dark") {
     document.documentElement.dataset.theme = theme;
-  }
-}
-
-function refreshAll() {
-  for (const card of cards) {
-    if (card.weather) renderCard(card);
-    refreshWeather(card);
   }
 }
 
@@ -60,6 +53,8 @@ async function fetchWeather(location) {
 
 async function refreshWeather(card) {
   const { location, elements } = card;
+  if (card.weather) renderCard(card);
+
   try {
     const weather = await fetchWeather(location);
     if (!isUsableWeather(weather) || weather.forecastDate !== getForecastDate()) {
@@ -72,7 +67,8 @@ async function refreshWeather(card) {
     console.warn(`Could not refresh ${location.displayName} weather:`, error);
   } finally {
     elements.root.setAttribute("aria-busy", "false");
-    renderCard(card);
+    const hasWeather = renderCard(card);
+    window.setTimeout(() => refreshWeather(card), hasWeather ? REFRESH_INTERVAL_MS : RETRY_INTERVAL_MS);
   }
 }
 
@@ -142,6 +138,7 @@ function renderCard(card) {
   for (const attribution of document.querySelectorAll("[data-attribution]")) {
     attribution.hidden = !cards.some(({ elements }) => elements.root.dataset.source === attribution.dataset.attribution);
   }
+  return hasWeather;
 }
 
 function getCaiyunCondition(code) {
