@@ -152,6 +152,7 @@
     $("batch-retry").hidden = !failed;
     $("batch-retry").disabled = !!waiting;
     $("add").disabled = !ready || !!waiting;
+    $("open-topic").disabled = !ready || !!waiting;
     $("open-batch").disabled = !ready;
     $("submit-batch").disabled = !ready || !!waiting;
     $("batch-status").textContent = waiting ? "正在保存…" : notice;
@@ -168,8 +169,7 @@
     const themes = [...new Set(items.map(q=>q.topic||"未分类"))].sort((a,b)=>a.localeCompare(b,'zh-CN'));
     const customThemes=themes.filter(t=>t!=="未分类");
     const addChoices=["",...new Set([...customThemes,...(addTopic?[addTopic]:[])])];
-    if(customThemes.length<6)addChoices.push("__new__");
-    $("new-topic").replaceChildren(...addChoices.map(t=>{const o=document.createElement("option");o.value=t;o.textContent=t==="__new__"?"＋ 新建主题":t||"未分类";return o;}));$("new-topic").value=addTopic;
+    $("new-topic").replaceChildren(...addChoices.map(t=>{const o=document.createElement("option");o.value=t;o.textContent=t||"未分类";return o;}));$("new-topic").value=addTopic;
     if(topicFilter&&!themes.includes(topicFilter))topicFilter="";
     $("dashboard-topic").replaceChildren(...["",...themes].map(t=>{const o=document.createElement("option");o.value=t;o.textContent=(t||"全部主题")+"（"+(t?items.filter(q=>(q.topic||"未分类")===t).length:items.length)+"）";return o;}));$("dashboard-topic").value=topicFilter;
     const ids = new Set(items.map((item) => item.id));
@@ -226,7 +226,7 @@
         });
       }
       row.element.hidden=!!topicFilter&&(item.topic||"未分类")!==topicFilter;
-      const choices=["",...customThemes,...(customThemes.length<6?["__new__"]:[])];
+      const choices=["",...customThemes,"__new__"];
       const topicSignature=JSON.stringify(choices);
       if(row.topicSignature!==topicSignature){row.topic.replaceChildren(...choices.map(t=>{const o=document.createElement("option");o.value=t;o.textContent=t==="__new__"?"＋ 新建主题":t||"未分类";return o;}));row.topicSignature=topicSignature;}
       row.topic.disabled=!ready||!!waiting;
@@ -271,10 +271,6 @@
     } catch (error) { ready = false; notice = error.message; failed = { kind: "load" }; }
     finally { loading = false; status(); renderSettings(); }
   }
-  function checkTopics(next, latest) {
-    const count=list=>new Set(list.map(q=>q.topic||"").filter(t=>t&&t!=="未分类")).size;
-    if(count(next)>Math.max(6,count(latest)))throw new Error("最多保留 6 个主题，请选择已有主题。");
-  }
   function nextItems(latest, op, force) {
     let next = latest.map((item) => ({ ...item }));
     if (op.kind === "batch") {
@@ -300,13 +296,12 @@
       if(op.kind === "topic") {
         if(!force&&(item.topic||"")!==op.baseTopic&&(item.topic||"")!==op.topic)throw new Error("这条问题的主题已在别处修改，可点重试保存。");
         if(op.topic.length>30)throw new Error("主题最多 30 字。");
-        item.topic=op.topic;checkTopics(next,latest);return next;
+        item.topic=op.topic;return next;
       }
       if (!force && item.text !== op.baseText && !(op.kind === "update" && item.text === op.text)) throw new Error("这条问题已在别处修改。你的内容已保留，可点重试保存。");
       if (op.kind === "update") item.text = op.text.trim();
       else next = next.filter((q) => q.id !== op.id);
     }
-    checkTopics(next,latest);
     if (!next.length || next.length > 500 || next.some((q) => !q.text.trim() || q.text.length > 500)) throw new Error("题库需保留 1–500 个问题，每题 1–500 字。");
     if (new Set(next.map((q) => q.text.trim())).size !== next.length) throw new Error("有重复的问题，请修改后重试。");
     return next;
@@ -394,17 +389,13 @@
   function openTopicDialog(target=null) {
     topicTarget=target;$("topic-name").value="";$("topic-error").textContent="";document.documentElement.dataset.batchOpen="true";$("topic-dialog").showModal();$("topic-name").focus();
   }
-  $("new-topic").addEventListener("change",()=>{
-    if($("new-topic").value!=="__new__"){addTopic=$("new-topic").value;return;}
-    $("new-topic").value=addTopic;openTopicDialog();
-  });
+  $("new-topic").addEventListener("change",()=>{addTopic=$("new-topic").value;});
+  $("open-topic").addEventListener("click",()=>openTopicDialog());
   $("topic-dialog").addEventListener("close",()=>{topicTarget=null;delete document.documentElement.dataset.batchOpen;});
   $("cancel-topic").addEventListener("click",()=>$("topic-dialog").close());
   $("create-topic").addEventListener("click",()=>{
     const topic=$("topic-name").value.trim();
     if(!topic||topic.length>30){$("topic-error").textContent="请填写 1–30 字的主题。";return;}
-    const themes=new Set(items.map(q=>q.topic||"").filter(t=>t&&t!=="未分类"));
-    if(topic!=="未分类"&&!themes.has(topic)&&themes.size>=6){$("topic-error").textContent="最多保留 6 个主题。";return;}
     const value=topic==="未分类"?"":topic;
     if(topicTarget){const target=topicTarget;$("topic-dialog").close();void enqueue({kind:"topic",...target,topic:value});}
     else{addTopic=value;renderRows();$("topic-dialog").close();}
