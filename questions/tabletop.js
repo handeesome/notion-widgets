@@ -18,6 +18,13 @@
   node.addEventListener('input',e=>{if(!e.isComposing)send();});node.addEventListener('compositionend',()=>send());node.addEventListener('blur',()=>send(true));node.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();node.blur();}});
  }
  function copy(node,key){if(document.activeElement!==node)node.textContent=settings[key];}
+ function renderQuestion(row, text, topic){
+  if(row.questionText===text && row.questionTopic===topic) return;
+  row.questionText=text;
+  row.questionTopic=topic;
+  window.QuestionChoices.render(row.question,text,topic);
+  row.question.parentElement.scrollTop=0;
+ }
  editable($('widget-name'),'name');
  function render(animate=false){
   table=window.QuestionTable.normalize(table,questions.length);
@@ -39,10 +46,7 @@
    const instant=!animate&&row.card.classList.contains('open')!==open;if(instant)row.card.classList.add('instant');row.card.classList.toggle('open',open);if(instant){void row.card.offsetWidth;row.card.classList.remove('instant');}
    row.el.querySelector('.table-front').setAttribute('aria-hidden',String(open));row.el.querySelector('.table-back').setAttribute('aria-hidden',String(!open));
    // Preserve the outgoing text during a flip to the cover. Reset scrolling only for a new question.
-   if(open&&row.question.textContent!==questions[index]){
-    row.question.textContent=questions[index];
-    row.question.parentElement.scrollTop=0;
-   }
+   if(open) renderQuestion(row,questions[index],topics[index]);
    row.el.querySelector('.sample-label').textContent=preview?'示例问题':'';
    row.el.querySelectorAll('[data-copy]').forEach(n=>{copy(n,n.dataset.copy);if(preview){const visible=n.closest('.table-back')?open:!open;n.contentEditable=visible&&ready?'plaintext-only':'false';n.tabIndex=visible&&ready?0:-1;}});
    row.hit.textContent=open?'下一题':'';

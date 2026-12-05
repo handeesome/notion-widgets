@@ -14,3 +14,26 @@ window.QUESTION_CARDS = [
   "对于同一件事，我们可能会有哪些不同的理解？",
   "有什么问题，是你现在还没有答案、但愿意继续想的？",
 ];
+
+window.QuestionChoices = {
+  topic: "⚡ 快问快答",
+  render(node, text, topic) {
+    const options = topic === this.topic ? text.split(/\s+or\s+/i).map(value => value.trim()) : [];
+    const isChoice = options.length === 2 && options.every(Boolean);
+    node.classList.toggle("is-choice", isChoice);
+    if (!isChoice) {
+      node.textContent = text;
+      return;
+    }
+    const left = document.createElement("span");
+    const separator = document.createElement("span");
+    const right = document.createElement("span");
+    left.className = right.className = "choice-option";
+    separator.className = "choice-separator";
+    separator.lang = "en";
+    left.textContent = options[0];
+    separator.textContent = " or ";
+    right.textContent = options[1];
+    node.replaceChildren(left, separator, right);
+  }
+};

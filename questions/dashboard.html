@@ -6,14 +6,14 @@
   <meta name="color-scheme" content="light dark" />
   <meta name="referrer" content="no-referrer" />
   <title>管理问题 · 留一个问题</title>
-  <link rel="stylesheet" href="./styles.css?v=9" />
-  <link rel="stylesheet" href="./dashboard.css?v=20" />
+  <link rel="stylesheet" href="./styles.css?v=11" />
+  <link rel="stylesheet" href="./dashboard.css?v=21" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="./supabase-config.js?v=4" defer></script>
-  <script src="./questions.js?v=4" defer></script>
+  <script src="./questions.js?v=5" defer></script>
   <script src="./cloud.js?v=15" defer></script>
   <script src="./presentation.js?v=10" defer></script>
-  <script src="./dashboard.js?v=19" defer></script>
+  <script src="./dashboard.js?v=20" defer></script>
 </head>
 <body>
   <main class="dashboard">
@@ -37,17 +37,38 @@
         </div>
       </section>
     </section>
-    <div class="dashboard-toolbar"><span id="question-count"></span><select id="dashboard-topic" class="topic-input" aria-label="按主题查看"><option value="">全部主题</option></select><button class="primary" id="open-batch" type="button">管理问题</button><button class="text-button" id="retry" type="button" hidden>重试</button></div>
+    <div class="dashboard-toolbar">
+      <div class="toolbar-actions"><span id="question-count"></span><select id="dashboard-topic" class="topic-input" aria-label="按主题查看"><option value="">全部主题</option></select></div>
+      <div class="toolbar-actions">
+        <button class="secondary" id="open-quick" type="button" disabled>⚡ 快问快答</button>
+        <button class="primary" id="open-batch" type="button">管理问题</button>
+        <button class="text-button" id="retry" type="button" hidden>重试</button>
+      </div>
+    </div>
     <p class="dashboard-status" id="status" role="status"></p>
     <section id="question-rows" class="question-rows" aria-label="问题列表"></section>
   </main>
+  <dialog id="quick-dialog" class="batch-dialog quick-dialog" aria-labelledby="quick-title">
+    <div class="batch-heading">
+      <h2 id="quick-title">⚡ 快问快答</h2>
+      <button id="close-quick" type="button" aria-label="关闭快问快答">×</button>
+    </div>
+    <p id="quick-empty" class="batch-scope" hidden>还没有快问快答。</p>
+    <div id="quick-grid" class="quick-grid" aria-label="快问快答题目"></div>
+    <div class="batch-actions">
+      <button id="manage-quick" type="button" class="secondary">管理快问快答</button>
+    </div>
+  </dialog>
   <dialog id="topic-dialog" class="topic-dialog" aria-labelledby="topic-title"><h2 id="topic-title">新建主题</h2><input id="topic-name" aria-label="主题名称" placeholder="主题名称" maxlength="30"><p id="topic-error" role="status"></p><div><button id="cancel-topic" type="button" class="text-button">取消</button><button id="create-topic" type="button" class="primary">新建主题</button></div></dialog>
-  <dialog id="batch-dialog" class="batch-dialog" aria-labelledby="batch-title" aria-describedby="batch-scope">
+  <dialog id="batch-dialog" class="batch-dialog" aria-labelledby="batch-title">
     <div class="batch-heading">
       <h2 id="batch-title">管理问题</h2>
       <button id="close-batch" type="button" aria-label="关闭问题管理">×</button>
     </div>
-    <p id="batch-scope" class="batch-scope"></p>
+    <div class="batch-scope">
+      <select id="batch-scope" class="topic-input" aria-label="筛选管理问题的主题"><option value="">全部题目</option></select>
+      <span id="batch-fixed-scope" hidden>⚡ 快问快答</span>
+    </div>
     <ul id="batch-existing" class="batch-existing" aria-label="问题列表"></ul>
     <p id="batch-status" role="status"></p>
     <div class="batch-actions">

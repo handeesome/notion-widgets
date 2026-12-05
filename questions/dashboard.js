@@ -1,6 +1,7 @@
 (() => {
   "use strict";
   const KEY = "notion-question-cards-v1";
+  const QUICK_TOPIC = window.QuestionChoices.topic;
   const $ = (id) => document.getElementById(id);
   const params = new URLSearchParams(location.search);
   const cloudMode = params.has("id");
@@ -21,6 +22,8 @@
   const defaults = window.QUESTION_CARDS || [];
   const eye = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
   let items = [];
+  let quickItems = [];
+  let quickNotesSource = null;
   let revision = -1;
   let ready = false;
   let loading = false;
@@ -37,7 +40,7 @@
   let topicFilter = "", addTopic = "", topicTarget = null;
   let batchBase = [];
   let batchRows = [];
-  let batchTopics = [], batchDefaultTopic = "";
+  let batchTopics = [], batchScope = "";
   const topicValue = (topic) => topic && topic !== "未分类" ? topic : "";
   const stripBullet = (text) => text.replace(/^\s*(?:[•●◦▪]\s*|[-*]\s+)/, "");
   function topicOption(value, label = value || "未分类") {
@@ -74,7 +77,7 @@
     topic.className = "topic-input";
     topic.setAttribute("aria-label", item ? `问题主题：${item.text}` : "新问题主题");
     topic.append(...batchTopics.map(value => topicOption(value)));
-    topic.value = item ? topicValue(item.topic) : batchDefaultTopic;
+    topic.value = item ? topicValue(item.topic) : topicValue(batchScope);
     topic.addEventListener("change", batchChanged);
     const remove = document.createElement("button");
     remove.className = "text-button batch-remove";
@@ -92,7 +95,7 @@
       batchRows.splice(index, 1);
       li.remove();
       const last = trailingBatchRow();
-      focusBatchRow(batchRows[index] || last);
+      focusBatchRow(batchRows.slice(index).find(other => !other.node.hidden) || last);
       batchChanged();
     });
     function edit() {
@@ -106,7 +109,7 @@
       event.preventDefault();
       if(!field.textContent.trim()&&!item)return;
       const next=batchRows[batchRows.indexOf(row)+1];
-      focusBatchRow(next&&!next.item&&!next.text.textContent ? next : createBatchRow(null,"",row));
+      focusBatchRow(next&&!next.node.hidden&&!next.item&&!next.text.textContent ? next : createBatchRow(null,"",row));
       trailingBatchRow();batchChanged();
     });
     field.addEventListener("paste", event => {
@@ -121,6 +124,12 @@
       trailingBatchRow();batchChanged();focusBatchRow(last);
     });
     return row;
+  }
+  function filterBatchRows(scope) {
+    batchScope = scope;
+    trailingBatchRow().topic.value = topicValue(scope);
+    for (const row of batchRows) row.node.hidden = !!scope && (row.topic.value || "未分类") !== scope;
+    $("batch-existing").scrollTop = 0;
   }
   function batchChanges() {
     const additions = [];
@@ -208,13 +217,16 @@
     $("add").disabled = !ready || !!waiting;
     $("open-topic").disabled = !ready || !!waiting;
     $("open-batch").disabled = !ready;
+    $("open-quick").disabled = !ready;
+    $("manage-quick").disabled = !ready || !!waiting;
     $("close-batch").disabled = !!waiting;
     $("batch-add").disabled = !!waiting;
     $("batch-existing").inert = !!waiting;
     $("submit-batch").disabled = !ready || !!waiting;
     $("batch-status").textContent = waiting ? "正在保存…" : notice;
     $("import-local").disabled = !ready || !!waiting;
-    $("question-count").textContent = `${items.length} 个问题`;
+    $("question-count").textContent = `${items.length - quickItems.length} 个问题`;
+    $("open-quick").textContent = `${QUICK_TOPIC}（${quickItems.length}）`;
   }
   function localData() {
     const saved = JSON.parse(localStorage.getItem(KEY));
@@ -225,13 +237,16 @@
   function renderRows() {
     const themes = [...new Set(items.map(q=>q.topic||"未分类"))].sort((a,b)=>a.localeCompare(b,'zh-CN'));
     const customThemes=themes.filter(t=>t!=="未分类");
+    quickItems = items.filter(item => item.topic === QUICK_TOPIC);
+    const regularItems = items.filter(item => item.topic !== QUICK_TOPIC);
+    const regularThemes = themes.filter(topic => topic !== QUICK_TOPIC);
     const addChoices=["",...new Set([...customThemes,...(addTopic?[addTopic]:[])])];
     $("new-topic").replaceChildren(...addChoices.map(t=>topicOption(t)));$("new-topic").value=addTopic;
-    if(topicFilter&&!themes.includes(topicFilter))topicFilter="";
-    $("dashboard-topic").replaceChildren(...["",...themes].map(t=>{const o=document.createElement("option");o.value=t;o.textContent=(t||"全部主题")+"（"+(t?items.filter(q=>(q.topic||"未分类")===t).length:items.length)+"）";return o;}));$("dashboard-topic").value=topicFilter;
-    const ids = new Set(items.map((item) => item.id));
+    if(topicFilter&&!regularThemes.includes(topicFilter))topicFilter="";
+    $("dashboard-topic").replaceChildren(...["",...regularThemes].map(t=>topicOption(t,(t||"全部主题")+"（"+(t?regularItems.filter(q=>(q.topic||"未分类")===t).length:regularItems.length)+"）")));$("dashboard-topic").value=topicFilter;
+    const ids = new Set(regularItems.map((item) => item.id));
     for (const [id, row] of rows) if (!ids.has(id)) { row.element.remove(); rows.delete(id); shown.delete(id); editing.delete(id); }
-    items.forEach((item, index) => {
+    regularItems.forEach((item, index) => {
       let row = rows.get(item.id);
       if (!row) {
         const element = document.createElement("article"); element.className = "question-row";
@@ -309,7 +324,23 @@
       if (item.created_at) row.time.dateTime = item.created_at;
       row.time.textContent = stamp(item.created_at);
     });
+    if ($("quick-dialog").open) renderQuickNotes();
     status();
+  }
+  function renderQuickNotes() {
+    const source = JSON.stringify(quickItems.map(item => item.text));
+    if (source === quickNotesSource) return;
+    quickNotesSource = source;
+    $("quick-empty").hidden = quickItems.length > 0;
+    $("quick-grid").hidden = quickItems.length === 0;
+    $("quick-grid").replaceChildren(...quickItems.map(item => {
+      const note = document.createElement("article");
+      note.className = "quick-note";
+      const text = document.createElement("p");
+      window.QuestionChoices.render(text, item.text, item.topic);
+      note.append(text);
+      return note;
+    }));
   }
   function accept(deck) {
     if (deck.revision !== undefined && deck.revision < revision) return;
@@ -463,12 +494,16 @@
       return ok;
     });
   }
+  function syncDialogScroll() {
+    if (["topic-dialog", "batch-dialog", "quick-dialog"].some(id => $(id).open)) document.documentElement.dataset.batchOpen = "true";
+    else delete document.documentElement.dataset.batchOpen;
+  }
   function openTopicDialog(target=null) {
-    topicTarget=target;$("topic-name").value="";$("topic-error").textContent="";document.documentElement.dataset.batchOpen="true";$("topic-dialog").showModal();$("topic-name").focus();
+    topicTarget=target;$("topic-name").value="";$("topic-error").textContent="";$("topic-dialog").showModal();syncDialogScroll();$("topic-name").focus();
   }
   $("new-topic").addEventListener("change",()=>{addTopic=$("new-topic").value;});
   $("open-topic").addEventListener("click",()=>openTopicDialog());
-  $("topic-dialog").addEventListener("close",()=>{topicTarget=null;delete document.documentElement.dataset.batchOpen;});
+  $("topic-dialog").addEventListener("close",()=>{topicTarget=null;syncDialogScroll();});
   $("cancel-topic").addEventListener("click",()=>$("topic-dialog").close());
   $("create-topic").addEventListener("click",()=>{
     const topic=$("topic-name").value.trim();
@@ -481,39 +516,60 @@
   $("dashboard-topic").addEventListener("change",()=>{topicFilter=$("dashboard-topic").value;renderRows();});
   $("new-questions").addEventListener("input", resizeNewQuestions);
   const batchDialog = $("batch-dialog");
-  $("open-batch").addEventListener("click", () => {
-    batchDefaultTopic = topicValue(topicFilter);
-    batchTopics = [...new Set(["", ...items.map(item => topicValue(item.topic))])].sort((a,b) => a.localeCompare(b, "zh-CN"));
-    batchBase = items.filter(item => !topicFilter || (topicValue(item.topic) || "未分类") === topicFilter);
+  const quickDialog = $("quick-dialog");
+  $("open-quick").addEventListener("click", () => {
+    renderQuickNotes();
+    quickDialog.showModal();
+    $("quick-grid").scrollTop = 0;
+    syncDialogScroll();
+  });
+  $("close-quick").addEventListener("click", () => quickDialog.close());
+  quickDialog.addEventListener("close", syncDialogScroll);
+  function openBatch(scope) {
+    const quickOnly = scope === QUICK_TOPIC;
+    batchTopics = [...new Set(["", topicValue(scope), ...items.map(item => topicValue(item.topic))])].sort((a,b) => a.localeCompare(b, "zh-CN"));
+    batchBase = items.filter(item => (item.topic === QUICK_TOPIC) === quickOnly);
     batchRows = [];
     $("batch-existing").replaceChildren();
-    $("batch-scope").textContent = topicFilter || "全部主题";
+    $("batch-scope").hidden = quickOnly;
+    $("batch-fixed-scope").hidden = !quickOnly;
+    if (!quickOnly) {
+      const topics = [...new Set(["未分类", ...batchBase.map(item => item.topic || "未分类")])].sort((a,b) => a.localeCompare(b,"zh-CN"));
+      $("batch-scope").replaceChildren(topicOption("", "全部题目"), ...topics.map(topic => topicOption(topic)));
+      $("batch-scope").value = scope;
+    }
     for (const item of batchBase) createBatchRow(item, item.text);
-    trailingBatchRow();
-    document.documentElement.dataset.batchOpen = "true";
+    filterBatchRows(scope);
     batchDialog.showModal();
-    $("batch-existing").scrollTop = 0;
+    syncDialogScroll();
     batchChanged();
-  });
+  }
+  $("open-batch").addEventListener("click", () => openBatch(topicFilter));
+  $("manage-quick").addEventListener("click", () => openBatch(QUICK_TOPIC));
+  $("batch-scope").addEventListener("change", () => filterBatchRows($("batch-scope").value));
   batchDialog.addEventListener("close", () => {
-    delete document.documentElement.dataset.batchOpen;
+    syncDialogScroll();
     batchBase = [];
     batchRows = [];
     $("batch-existing").replaceChildren();
     if (failed?.kind === "batch") { failed = null; batchChanged(); }
   });
   batchDialog.addEventListener("cancel", event => { if (waiting) event.preventDefault(); });
-  function isBatchBackdrop(event) {
-    if (event.target !== batchDialog) return false;
-    const { top, right, bottom, left } = batchDialog.getBoundingClientRect();
-    return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom;
+  function closeOnBackdrop(dialog) {
+    function isBackdrop(event) {
+      if (event.target !== dialog) return false;
+      const { top, right, bottom, left } = dialog.getBoundingClientRect();
+      return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom;
+    }
+    let pressedBackdrop = false;
+    dialog.addEventListener("pointerdown", event => { pressedBackdrop = isBackdrop(event); });
+    dialog.addEventListener("click", event => {
+      if (pressedBackdrop && isBackdrop(event) && !waiting) dialog.close();
+      pressedBackdrop = false;
+    });
   }
-  let pressedBackdrop = false;
-  batchDialog.addEventListener("pointerdown", event => { pressedBackdrop = isBatchBackdrop(event); });
-  batchDialog.addEventListener("click", event => {
-    if (pressedBackdrop && isBatchBackdrop(event) && !waiting) batchDialog.close();
-    pressedBackdrop = false;
-  });
+  closeOnBackdrop(batchDialog);
+  closeOnBackdrop(quickDialog);
   $("close-batch").addEventListener("click", () => { if (!waiting) batchDialog.close(); });
   $("batch-add").addEventListener("click", () => focusBatchRow(trailingBatchRow()));
   function submitBatch(force = false) {

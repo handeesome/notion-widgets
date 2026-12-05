@@ -2,11 +2,11 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
-const source=fs.readFileSync('questions/presentation.js','utf8')+'\n'+fs.readFileSync('questions/dashboard.js','utf8');
+const source=['questions.js','presentation.js','dashboard.js'].map(file=>fs.readFileSync('questions/'+file,'utf8')).join('\n');
 const tick=async()=>{for(let i=0;i<35;i++)await Promise.resolve();};
 function setup({service=null}={}) {
   const nodes=new Map();const timers=new Map();const events={};let timerID=0;
-  const node=()=>({children:[],handlers:{},style:{},scrollHeight:71,value:'',textContent:'',hidden:false,disabled:false,focus(){},showModal(){this.open=true;},close(){this.open=false;this.handlers.close?.();},replaceChildren(...items){this.children=[];this.append(...items);},append(...items){for(const item of items){this.children.push(item);item.parent=this;}},after(item){item.parent=this.parent;this.parent.children.splice(this.parent.children.indexOf(this)+1,0,item);},remove(){if(this.parent)this.parent.children=this.parent.children.filter(x=>x!==this);},addEventListener(t,f){this.handlers[t]=f;},setAttribute(k,v){this[k]=v;}});
+  const node=()=>({children:[],handlers:{},style:{},classList:{toggle(){}},scrollHeight:71,value:'',textContent:'',hidden:false,disabled:false,focus(){},showModal(){this.open=true;},close(){this.open=false;this.handlers.close?.();},replaceChildren(...items){this.children=[];this.append(...items);},append(...items){for(const item of items){this.children.push(item);item.parent=this;}},after(item){item.parent=this.parent;this.parent.children.splice(this.parent.children.indexOf(this)+1,0,item);},remove(){if(this.parent)this.parent.children=this.parent.children.filter(x=>x!==this);},addEventListener(t,f){this.handlers[t]=f;},setAttribute(k,v){this[k]=v;}});
   const el=id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);};
   const frame={postMessage(){}};el('widget-preview').contentWindow=frame;
   let stored=JSON.stringify({questions:['旧问题'],questionMeta:[{id:'old-id',created_at:'2020-01-01T00:00:00.000Z'}],mode:'box'});
@@ -74,7 +74,7 @@ test('leaving an untouched inline field cannot overwrite a remote change',async(
   const page=setup();await tick();page.previewEdit('name','未输入的旧内容',true);await tick();assert.equal(page.saved().settings,undefined);
 });
 
-const batchList = page => page.el('batch-existing').children;
+const batchList = page => page.el('batch-existing').children.filter(row => !row.hidden);
 const batchText = row => row.children[0];
 const batchTopic = row => row.children[1].children[0];
 const batchRemove = row => row.children[1].children[1].handlers.click();
@@ -141,6 +141,46 @@ test('clicking the backdrop closes the manager without saving staged changes',as
   assert.equal(dialog.open,true);
   dialog.handlers.pointerdown(outside);dialog.handlers.click(outside);
   assert.equal(dialog.open,false);
+  page.fire('open-batch');
+  assert.deepEqual(batchList(page).map(row=>batchText(row).textContent),['旧问题','']);
+});
+
+test('changing the manager filter preserves pending changes and updates the blank row topic',async()=>{
+  const page=setup();await tick();
+  page.el('new-topic').value='友情';page.el('new-questions').value='友情题';await page.fire('add');
+  page.fire('open-batch');
+  const scope=page.el('batch-scope');
+  assert.equal(scope.children[0].textContent,'全部题目');
+  scope.value='友情';page.fire('batch-scope','change');
+  assert.deepEqual(batchList(page).map(row=>batchText(row).textContent),['友情题','']);
+  assert.equal(batchTopic(batchList(page).at(-1)).value,'友情');
+  batchPaste(page,'新友情题');
+  scope.value='未分类';page.fire('batch-scope','change');
+  assert.deepEqual(batchList(page).map(row=>batchText(row).textContent),['旧问题','']);
+  batchRemove(batchList(page)[0]);
+  scope.value='友情';page.fire('batch-scope','change');
+  assert.deepEqual(batchList(page).map(row=>batchText(row).textContent),['友情题','新友情题','']);
+  await page.fire('submit-batch');
+  assert.deepEqual(page.saved().questions,['友情题','新友情题']);
+  assert.deepEqual(page.saved().questionMeta.map(item=>item.topic),['友情','友情']);
+});
+
+test('quick choices have a separate note gallery and a manager scoped to that topic',async()=>{
+  const page=setup();await tick();
+  page.fire('open-quick');
+  assert.equal(page.el('quick-empty').hidden,false);
+  page.fire('manage-quick');
+  assert.deepEqual(batchList(page).map(row=>batchText(row).textContent),['']);
+  assert.equal(batchTopic(batchList(page)[0]).value,'⚡ 快问快答');
+  batchPaste(page,'早起 or 熬夜\n甜 or 咸');
+  await page.fire('submit-batch');
+  assert.equal(page.el('quick-dialog').open,true);
+  assert.equal(page.rows().length,1);
+  assert.equal(page.el('open-quick').textContent,'⚡ 快问快答（2）');
+  const notes=page.el('quick-grid').children;
+  assert.equal(notes.length,2);
+  assert.deepEqual(notes[0].children[0].children.map(node=>node.textContent),['早起',' or ','熬夜']);
+  page.fire('close-quick');
   page.fire('open-batch');
   assert.deepEqual(batchList(page).map(row=>batchText(row).textContent),['旧问题','']);
 });

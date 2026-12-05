@@ -15,6 +15,7 @@
 .table-back .drawn-question { margin-top:auto; margin-bottom:auto; }
 .table-front .table-content { text-align:center; }
 .table-content h1 { font-family:"Songti SC",SimSun,serif; font-weight:400; font-size:clamp(18px,3vw,23px); line-height:1.8; margin:0; overflow-wrap:anywhere; white-space:pre-wrap; }
+.drawn-question.is-choice { --choice-gap:clamp(8px,3vw,24px); --choice-size:clamp(21px,5.5vw,32px); }
 .table-front h1 { font-size:19px; }
 .deck-art { position:relative; flex-shrink:0; width:68px; height:72px; margin:auto auto 15px; }
 .table-front .table-content h1 { margin-bottom:auto; }
@@ -73,6 +74,7 @@
   .table-standalone .topic-choices button { min-height:40px; padding:6px 12px; text-align:start; font-size:14px; }
   .table-standalone .table-face { padding:24px clamp(24px,4vw,54px); }
   .table-standalone .table-content h1 { font-size:clamp(26px,3.1vw,40px); line-height:1.65; }
+  .table-standalone .drawn-question.is-choice { --choice-size:clamp(28px,4vw,50px); --choice-separator-size:14px; --choice-separator-padding:5px 12px; }
   .table-standalone .table-copy-small { font-size:12px; }
   .table-standalone .table-back [data-copy="backBottom"] { min-height:34px; }
   .table-standalone .table-card.open + .table-hit { inset:auto 14px 12px auto; min-height:44px; padding:0 14px; font-size:14px; }
