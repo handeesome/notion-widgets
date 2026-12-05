@@ -7,13 +7,13 @@
   <meta name="referrer" content="no-referrer" />
   <title>管理问题 · 留一个问题</title>
   <link rel="stylesheet" href="./styles.css?v=11" />
-  <link rel="stylesheet" href="./dashboard.css?v=23" />
+  <link rel="stylesheet" href="./dashboard.css?v=24" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="./supabase-config.js?v=4" defer></script>
   <script src="./questions.js?v=5" defer></script>
   <script src="./cloud.js?v=15" defer></script>
-  <script src="./presentation.js?v=11" defer></script>
-  <script src="./dashboard.js?v=21" defer></script>
+  <script src="./presentation.js?v=12" defer></script>
+  <script src="./dashboard.js?v=22" defer></script>
 </head>
 <body>
   <main class="dashboard">
@@ -59,6 +59,7 @@
       </div>
     </div>
     <p id="quick-status" class="dashboard-status" role="status"></p>
+    <div id="quick-removal" class="quick-removal" hidden><span id="quick-removal-status" role="status"></span><button id="undo-quick-removal" type="button" class="text-button">撤销</button></div>
     <button id="quick-retry" type="button" class="text-button" hidden>重试</button>
   </dialog>
   <dialog id="topic-dialog" class="topic-dialog" aria-labelledby="topic-title"><h2 id="topic-title">新建主题</h2><input id="topic-name" aria-label="主题名称" placeholder="主题名称" maxlength="30"><p id="topic-error" role="status"></p><div><button id="cancel-topic" type="button" class="text-button">取消</button><button id="create-topic" type="button" class="primary">新建主题</button></div></dialog>
@@ -74,6 +75,7 @@
     <p id="batch-status" role="status"></p>
     <div class="batch-actions">
       <button id="batch-add" class="secondary" type="button">添加问题</button>
+      <button id="discard-batch" type="button" class="text-button" hidden>放弃改动</button>
       <button id="batch-retry" class="text-button" type="button" hidden>重试</button>
       <button id="submit-batch" class="primary" type="button">更新题库</button>
     </div>

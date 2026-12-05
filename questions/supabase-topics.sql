@@ -99,7 +99,7 @@ drop trigger if exists reset_question_table on public.question_decks;
 create trigger reset_question_table before update of questions,question_meta on public.question_decks for each row execute function question_private.reset_table_questions();
 create or replace function public.change_question_table(p_id uuid,p_revision bigint,p_action text,p_slot integer default 0,p_play text default null,p_players integer default null)
 returns jsonb language plpgsql security definer set search_path='' as $$
-declare d public.question_decks; t jsonb; chosen integer; pool integer[]; fresh boolean; previous integer; topic text; eligible integer[];
+declare d public.question_decks; t jsonb; chosen integer; pool integer[]; fresh boolean; previous integer; redo integer; undo jsonb; topic text; eligible integer[];
 begin
  if question_private.request_deck_id() is distinct from p_id::text then return null; end if;
  select * into d from public.question_decks where id=p_id for update;
@@ -115,12 +115,23 @@ begin
   if p_play<>'' and not exists(select 1 from jsonb_array_elements(d.question_meta) m where coalesce(nullif(m->>'topic',''),'未分类')=p_play) then raise exception 'Unknown topic'; end if;
   t:=jsonb_build_object('play',t->>'play','topic',p_play,'card',null,'last',null,'history','[]'::jsonb);
   d.remaining:=array(select generate_series(0,jsonb_array_length(d.questions)-1));d.current:=null;d.revealed:=false;
+ elsif p_action='previous' then
+  if p_slot is distinct from 0 then raise exception 'Invalid slot'; end if;
+  undo := t->'undo';
+  if undo is null or t->>'card' is null then return jsonb_build_object('status','ok','deck',question_private.deck_json(d)); end if;
+  d.remaining := array(select value::integer from jsonb_array_elements_text(undo->'remaining') as value);
+  d.current := (undo->>'card')::integer; d.revealed := true;
+  t := (t - 'undo') || jsonb_build_object('card',d.current,'last',undo->'last','history',undo->'history','nextCard',t->'card');
  elsif p_action='draw' then
   if p_slot is distinct from 0 then raise exception 'Invalid slot'; end if;
+  undo := jsonb_build_object('card',t->'card','last',t->'last','history',t->'history','remaining',to_jsonb(d.remaining));
+  redo := (t->>'nextCard')::integer;
+  t := t - 'nextCard';
   pool:=array(select i from unnest(d.remaining) i where i=any(eligible)); fresh:=cardinality(pool)=0; previous:=(t->>'last')::integer;
   if fresh then pool:=eligible;d.remaining:=array(select generate_series(0,jsonb_array_length(d.questions)-1));t:=jsonb_set(t,'{history}','[]');end if;
-  select i into chosen from unnest(pool) i where not fresh or cardinality(pool)=1 or previous is null or i<>previous order by random() limit 1;
+  select i into chosen from unnest(pool) i where not fresh or cardinality(pool)=1 or previous is null or i<>previous order by (i is not distinct from redo) desc, random() limit 1;
   if chosen is null then raise exception 'No questions';end if;
+  if undo->>'card' is not null and (undo->>'card')::integer <> chosen then t:=t||jsonb_build_object('undo',undo); end if;
   t:=t||jsonb_build_object('card',chosen,'last',chosen);
   if t->>'play'='multiple' then t:=jsonb_set(t,'{history}',(t->'history')||jsonb_build_array(chosen));end if;
   d.remaining:=array_remove(d.remaining,chosen); d.current:=chosen;d.revealed:=true;

@@ -26,6 +26,9 @@
 .table-card.open + .table-hit { inset:auto 10px 8px auto; min-height:36px; padding:0 10px; color:var(--accent); font-size:12px; font-weight:500; pointer-events:auto; }
 .table-card.open + .table-hit:hover { background:var(--soft); }
 .table-hit[aria-disabled="true"] { cursor:wait; }
+.table-previous { position:absolute; z-index:1; bottom:8px; right:73px; min-height:36px; padding:0 8px; border:0; border-radius:8px; background:transparent; color:var(--muted); font-size:12px; }
+.table-previous:hover { background:var(--soft); }
+.table-slot:has(.table-previous:not([hidden])) .table-back [data-copy="backBottom"] { padding-inline-end:126px; }
 .table-footer { position:relative; min-height:20px; margin:6px 0 0; }
 .table-manage { position:absolute; right:0; width:26px; height:26px; display:grid; place-items:center; }.table-manage svg { width:17px; stroke:var(--muted); stroke-width:1.5; stroke-linecap:round; }
 .draw-history { margin:12px 0 0; border-top:1px solid var(--line); color:var(--muted); font-size:11px; }
@@ -42,9 +45,12 @@
 .topic-choices button:hover { background:var(--soft); }
 .topic-choices button[aria-pressed="true"] { background:var(--soft); border-color:var(--line); color:var(--ink); }
 .topic-choices button:disabled { cursor:default; }
+.topic-region:not(.expanded) .compact-extra { display:none; }
+.more-topics { display:block; margin:3px auto 0; padding:4px 12px; border:0; background:transparent; color:var(--muted); font-size:11px; }
 .table-preview .table-layout { display:grid; grid-template-columns:minmax(0,1fr) clamp(92px,30%,154px); grid-template-areas:"card topics" "history topics"; align-items:start; column-gap:clamp(8px,2vw,16px); }
 .table-preview .table-cards { grid-area:card; }
 .table-preview .draw-history { grid-area:history; }
+.table-preview .topic-region { grid-area:topics; min-width:0; }
 .table-preview .table-face { padding-inline:clamp(12px,4vw,22px); }
 .preview-topic-list { grid-area:topics; position:relative; grid-template-columns:minmax(0,1fr); align-content:start; gap:2px; height:var(--question-card-height); margin:0; padding-inline-start:5px; border-inline-start:1px solid var(--line); overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
 .preview-topic-row { display:flex; align-items:center; min-height:32px; border-radius:5px; color:var(--ink); font-size:12px; }
@@ -72,6 +78,9 @@
   }
   .table-standalone .table-cards { grid-area:card; }
   .table-standalone .draw-history { grid-area:history; }
+  .table-standalone .topic-region { grid-area:topics; min-width:0; }
+  .table-standalone .topic-region:not(.expanded) .compact-extra { display:block; }
+  .table-standalone .more-topics { display:none; }
   .table-standalone .topic-choices {
     grid-area:topics;
     grid-template-columns:minmax(0,1fr);
@@ -90,5 +99,7 @@
   .table-standalone .table-copy-small { font-size:12px; }
   .table-standalone .table-back [data-copy="backBottom"] { min-height:34px; }
   .table-standalone .table-card.open + .table-hit { inset:auto 14px 12px auto; min-height:44px; padding:0 14px; font-size:14px; }
+  .table-standalone .table-previous { bottom:12px; right:91px; min-height:44px; font-size:14px; }
+  .table-standalone .table-slot:has(.table-previous:not([hidden])) .table-back [data-copy="backBottom"] { padding-inline-end:142px; }
   .table-standalone .play-toggle { width:158px; height:42px; font-size:13px; }
 }

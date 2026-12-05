@@ -26,7 +26,8 @@
   }
   function orderTopics(entries, order) {
     const counts = new Map(entries);
-    return [...new Set([...order, window.QuestionChoices.topic, ...counts.keys()])]
+    const emoji = [...counts.keys()].filter(topic => /[\p{Extended_Pictographic}\p{Regional_Indicator}\u20e3]/u.test(topic));
+    return [...new Set([...order, window.QuestionChoices.topic, ...emoji, ...counts.keys()])]
       .filter(topic => counts.has(topic)).map(topic => [topic, counts.get(topic)]);
   }
   window.QuestionPresentation = { defaults, normalize, topicEntries, orderTopics };

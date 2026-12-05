@@ -168,7 +168,18 @@
    topicList.dataset.signature=signature;
   }
   if(!preview) topicList.querySelectorAll('button').forEach(button=>{button.disabled=busy||!ready;button.setAttribute('aria-pressed',String(button.dataset.topic===table.topic));});
+  if(!preview){
+   const compact=new Set(['',table.topic]);
+   for(const [topic] of entries){if(compact.size>=5)break;compact.add(topic);}
+   for(const button of topicList.children) button.classList.toggle('compact-extra',!compact.has(button.dataset.topic));
+   $('more-topics').hidden=entries.length<=compact.size;
+  }
  }
+ $('more-topics').addEventListener('click',()=>{
+  const expanded=$('topic-region').classList.toggle('expanded');
+  $('more-topics').setAttribute('aria-expanded',String(expanded));
+  $('more-topics').textContent=expanded?'收起主题':'更多主题';
+ });
  editable($('widget-name'),'name');
  function render(animate=false,draw=false){
   let questionTurn;
@@ -179,7 +190,16 @@
   for(const [i,row]of slots)if(i>=count){row.el.remove();slots.delete(i);}
   for(let i=0;i<count;i++){
    let row=slots.get(i);if(!row){const el=document.createElement('article');el.className='table-slot';el.innerHTML='<p class="slot-label"></p><div class="table-card"><div class="table-face table-front"><div class="table-copy-small" data-copy="frontTop"></div><div class="table-content"><div class="deck-art" aria-hidden="true"><span></span><span></span><span>?</span></div><h1 data-copy="invitation"></h1></div><div class="table-copy-small" data-copy="frontBottom"></div></div><div class="table-face table-back"><div class="table-copy-small" data-copy="backTop"></div><div class="table-content"><span class="sample-label"></span><h1 class="drawn-question" aria-live="polite"></h1></div><div class="table-copy-small" data-copy="backBottom"></div></div></div><button class="table-hit" type="button"></button>';
-    root.append(el);row={el,card:el.querySelector('.table-card'),back:el.querySelector('.table-back'),hit:el.querySelector('button'),question:el.querySelector('.drawn-question')};slots.set(i,row);row.hit.addEventListener('click',()=>act('draw',i));el.querySelectorAll('[data-copy]').forEach(n=>editable(n,n.dataset.copy));el.querySelectorAll('.table-content').forEach(n=>n.addEventListener('click',e=>{if(!e.target.closest('.preview-copy'))void act('draw',i);}));
+    const previous=document.createElement('button');previous.type='button';previous.className='table-previous';previous.textContent='上一题';previous.hidden=true;el.append(previous);
+    root.append(el);row={el,card:el.querySelector('.table-card'),back:el.querySelector('.table-back'),hit:el.querySelector('.table-hit'),previous,question:el.querySelector('.drawn-question')};slots.set(i,row);
+    row.hit.addEventListener('click',()=>act('draw',i));
+    previous.addEventListener('click',()=>act('previous',i));
+    el.querySelectorAll('[data-copy]').forEach(n=>editable(n,n.dataset.copy));
+    el.querySelectorAll('.table-content').forEach(content=>content.addEventListener('click',event=>{
+     const selection=window.getSelection();
+     if(event.target.closest('.preview-copy') || (selection&&!selection.isCollapsed&&selection.containsNode(content,true)))return;
+     void act('draw',i);
+    }));
    }
    const index=table.card,open=Number.isInteger(index)&&index>=0&&index<questions.length;
    row.el.querySelector('.slot-label').hidden=true;
@@ -195,6 +215,10 @@
    row.hit.textContent=open?'下一题':'';
    row.hit.setAttribute('aria-label',open?'下一题':'抽取问题卡');
    row.hit.setAttribute('aria-disabled',String(busy||!ready));row.hit.disabled=!ready;
+   const hidePrevious=preview||!open||!table.undo;
+   if(hidePrevious && document.activeElement===row.previous)row.hit.focus();
+   row.previous.hidden=hidePrevious;
+   row.previous.setAttribute('aria-disabled',String(busy||!ready));
   }
   $('play-toggle').disabled=busy||!ready;
   $('draw-history').hidden=table.play!=='multiple'||!table.history.length;

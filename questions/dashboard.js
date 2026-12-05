@@ -26,6 +26,8 @@
   let items = [];
   let quickItems = [];
   const quickRows = new Map();
+  const quickRemovals = new Map();
+  let quickRemovalTimer;
   let revision = -1;
   let ready = false;
   let loading = false;
@@ -43,6 +45,7 @@
   let batchBase = [];
   let batchRows = [];
   let batchTopics = [], batchScope = "";
+  let batchRestorable = false;
   const topicValue = (topic) => topic && topic !== "未分类" ? topic : "";
   const stripBullet = (text) => text.replace(/^\s*(?:[•●◦▪]\s*|[-*]\s+)/, "");
   function topicOption(value, label = value || "未分类") {
@@ -233,6 +236,8 @@
     $("quick-retry").hidden = !failed?.quick && failed?.kind !== "load";
     $("quick-retry").disabled = !!waiting;
     $("quick-status").textContent = waiting ? "正在保存…" : notice;
+    $("quick-removal").hidden = !quickRemovalTimer;
+    $("quick-removal-status").textContent = quickRemovalTimer ? `已移除 ${quickRemovals.size} 道题` : "";
     $("close-batch").disabled = !!waiting;
     $("batch-add").disabled = !!waiting;
     $("batch-existing").inert = !!waiting;
@@ -240,7 +245,7 @@
     $("batch-status").textContent = waiting ? "正在保存…" : notice;
     $("import-local").disabled = !ready || !!waiting;
     $("question-count").textContent = `${items.length - quickItems.length} 个问题`;
-    $("open-quick").textContent = `${QUICK_TOPIC}（${quickItems.length}）`;
+    $("open-quick").textContent = `${QUICK_TOPIC}（${quickItems.filter(item=>!quickRemovals.has(item.id)).length}）`;
   }
   function localData() {
     const saved = JSON.parse(localStorage.getItem(KEY));
@@ -351,6 +356,7 @@
     for (const item of quickItems) {
       const row = quickRows.get(item.id) || createQuickNote(item.id);
       row.item = item;
+      row.note.hidden = quickRemovals.has(item.id);
       if (row.text !== item.text) {
         row.text = item.text;
         window.QuestionChoices.render(row.label, item.text, item.topic);
@@ -408,7 +414,11 @@
       label.focus();
     });
     remove.addEventListener("click", () => {
-      if (ready && !waiting) return enqueue({kind:"remove", id, baseText:row.item.text, quick:true});
+      if (!ready || waiting) return;
+      quickRemovals.set(id, row.item);
+      clearTimeout(quickRemovalTimer);
+      quickRemovalTimer = setTimeout(() => { void saveQuickRemovals(); }, 7000);
+      renderRows();
     });
     return row;
   }
@@ -431,7 +441,7 @@
   }
   function nextItems(latest, op, force) {
     let next = latest.map((item) => ({ ...item }));
-    if (op.kind === "batch") {
+    if (op.kind === "batch" || op.kind === "quick-remove") {
       const byId = new Map(next.map(item => [item.id, item]));
       for (const { base, changes } of op.updates) {
         const item = byId.get(base.id);
@@ -522,7 +532,7 @@
       try {
         await persistOperation(op, force);
         if (!failed || (failed.kind === op.kind && failed.id === op.id && failed.key === op.key)) { failed = null; notice = "已保存"; }
-        if (op.kind === "batch") $("batch-dialog").close();
+        if (op.kind === "batch") { resetBatch(); $("batch-dialog").close(); }
         if (op.kind === "add") {
           const field = $(op.quick ? "quick-add" : "new-questions");
           if (field.value === op.input) {
@@ -531,6 +541,7 @@
           }
         }
         if (op.kind === "remove") drafts.delete(op.id);
+        if (op.kind === "quick-remove") for (const item of op.removals) drafts.delete(item.id);
         return true;
       } catch (error) { notice = error.message; failed = op; return false; }
       finally { waiting--; renderRows(); if (!waiting && refreshQueued) { refreshQueued = false; void refresh(); } }
@@ -598,6 +609,21 @@
   });
   $("close-quick").addEventListener("click", () => quickDialog.close());
   quickDialog.addEventListener("close", syncDialogScroll);
+  async function saveQuickRemovals() {
+    quickRemovalTimer = null;
+    const removals = [...quickRemovals.values()];
+    await enqueue({kind:"quick-remove", quick:true, removals, updates:[], additions:[]});
+    quickRemovals.clear();
+    renderRows();
+  }
+  $("undo-quick-removal").addEventListener("click", () => {
+    if (!quickRemovalTimer) return;
+    clearTimeout(quickRemovalTimer);
+    quickRemovalTimer = null;
+    quickRemovals.clear();
+    notice = "已撤销移除。";
+    renderRows();
+  });
   function addQuickQuestions() {
     if (!ready || waiting) return;
     const input = $("quick-add").value;
@@ -617,6 +643,14 @@
     void addQuickQuestions();
   });
   function openBatch(scope) {
+    if(batchRestorable){
+      batchDialog.showModal();
+      syncDialogScroll();
+      $("discard-batch").hidden = false;
+      notice = "已恢复未保存的改动。";
+      status();
+      return;
+    }
     batchTopics = [...new Set(["", topicValue(scope), ...items.map(item => topicValue(item.topic))])].sort((a,b) => a.localeCompare(b, "zh-CN"));
     batchBase = items.filter(item => item.topic !== QUICK_TOPIC);
     batchRows = [];
@@ -630,14 +664,28 @@
     syncDialogScroll();
     batchChanged();
   }
+  function hasBatchChanges() { return Object.values(batchChanges()).some(list => list.length); }
+  function resetBatch() {
+    batchBase = [];
+    batchRows = [];
+    batchRestorable = false;
+    $("discard-batch").hidden = true;
+    $("batch-existing").replaceChildren();
+  }
   $("open-batch").addEventListener("click", () => openBatch(topicFilter));
   $("batch-scope").addEventListener("change", () => filterBatchRows($("batch-scope").value));
   batchDialog.addEventListener("close", () => {
     syncDialogScroll();
-    batchBase = [];
-    batchRows = [];
-    $("batch-existing").replaceChildren();
+    batchRestorable = hasBatchChanges();
+    if (!batchRestorable) resetBatch();
     if (failed?.kind === "batch") { failed = null; batchChanged(); }
+  });
+  $("discard-batch").addEventListener("click", () => {
+    if(waiting)return;
+    resetBatch();
+    batchDialog.close();
+    notice = "";
+    status();
   });
   batchDialog.addEventListener("cancel", event => { if (waiting) event.preventDefault(); });
   function closeOnBackdrop(dialog) {
@@ -701,6 +749,6 @@
     const poll = setInterval(() => { if (!document.hidden) void refresh(); }, 5000);
     window.addEventListener("beforeunload", () => { unsubscribe?.(); clearInterval(poll); });
   } else window.addEventListener("storage", (event) => { if (event.key === KEY) void refresh(); });
-  window.addEventListener("beforeunload", (event) => { if (drafts.size || settingDrafts.size || waiting || $("quick-add").value.trim() || (batchDialog.open && Object.values(batchChanges()).some(list => list.length))) { event.preventDefault(); event.returnValue = ""; } });
+  window.addEventListener("beforeunload", (event) => { if (drafts.size || settingDrafts.size || waiting || quickRemovals.size || $("quick-add").value.trim() || hasBatchChanges()) { event.preventDefault(); event.returnValue = ""; } });
   void refresh();
 })();

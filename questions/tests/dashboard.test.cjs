@@ -144,7 +144,7 @@ test('the filtered manager preselects the topic for every pasted question and sa
   assert.deepEqual(page.saved().questionMeta.map(q=>q.topic),['友情','友情','爱情','爱情','']);
 });
 
-test('clicking the backdrop closes the manager without saving staged changes',async()=>{
+test('clicking the backdrop retains the draft until the user saves or discards it',async()=>{
   const page=setup();await tick();page.fire('open-batch');
   batchRemove(batchList(page)[0]);
   await page.fire('submit-batch');
@@ -157,6 +157,10 @@ test('clicking the backdrop closes the manager without saving staged changes',as
   assert.equal(dialog.open,true);
   dialog.handlers.pointerdown(outside);dialog.handlers.click(outside);
   assert.equal(dialog.open,false);
+  page.fire('open-batch');
+  assert.deepEqual(batchList(page).map(row=>batchText(row).textContent),['']);
+  assert.match(page.el('batch-status').textContent,/已恢复/);
+  page.fire('discard-batch');
   page.fire('open-batch');
   assert.deepEqual(batchList(page).map(row=>batchText(row).textContent),['旧问题','']);
 });
@@ -200,6 +204,13 @@ test('quick choices can be added, edited and removed in their note gallery',asyn
   await input.handlers.blur();
   assert.deepEqual(label.children.map(node=>node.textContent),['早睡',' or ','晚睡']);
   await remove.handlers.click();
+  assert.equal(notes[0].hidden,true);
+  assert.equal(page.el('quick-removal').hidden,false);
+  assert.deepEqual(page.saved().questions,['旧问题','早睡 or 晚睡','甜 or 咸']);
+  page.fire('undo-quick-removal');
+  assert.equal(notes[0].hidden,false);
+  await remove.handlers.click();
+  page.flush();await tick();
   assert.deepEqual(page.saved().questions,['旧问题','甜 or 咸']);
   assert.equal(page.saved().questionMeta[1].topic,'⚡ 快问快答');
   page.fire('close-quick');
