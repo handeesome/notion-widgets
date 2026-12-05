@@ -37,57 +37,111 @@
   let topicFilter = "", addTopic = "", topicTarget = null;
   let batchBase = [];
   let batchRows = [];
-  const batchEdits = new Map();
-  const parseQuestions = (input) => [...new Set(input.split(/\r?\n/).map(q => q.replace(/^\s*(?:[•●◦▪]\s*|[-*]\s+)/, "").trim()).filter(Boolean))];
-  function syncBatchRows() {
-    for (const row of batchRows) if (row.item) {
-      if (row.node.textContent === row.item.text) batchEdits.delete(row.item.id);
-      else batchEdits.set(row.item.id, row.node.textContent);
-    }
-    $("batch-input").value = batchRows.filter(row => !row.item).map(row => row.node.textContent).filter(text => text.trim()).join("\n");
+  let batchTopics = [], batchDefaultTopic = "";
+  const topicValue = (topic) => topic && topic !== "未分类" ? topic : "";
+  const stripBullet = (text) => text.replace(/^\s*(?:[•●◦▪]\s*|[-*]\s+)/, "");
+  function topicOption(value, label = value || "未分类") {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    return option;
+  }
+  function batchChanged() {
     notice = ""; status();
   }
   function focusBatchRow(row) {
-    row.node.focus();
+    row.text.focus();
     const selection = window.getSelection?.();
-    if (selection && document.createRange) {const range=document.createRange();range.selectNodeContents(row.node);range.collapse(false);selection.removeAllRanges();selection.addRange(range);}
+    if (selection && document.createRange) {const range=document.createRange();range.selectNodeContents(row.text);range.collapse(false);selection.removeAllRanges();selection.addRange(range);}
   }
   function trailingBatchRow() {
-    if (!batchRows.length || batchRows.at(-1).item || batchRows.at(-1).node.textContent.trim()) createBatchRow();
+    const last = batchRows.at(-1);
+    return last && !last.item && !last.text.textContent.trim() ? last : createBatchRow();
   }
   function createBatchRow(item = null, text = "", after = null) {
-    const li = document.createElement("li"); li.textContent = text; li.contentEditable = "plaintext-only";
-    li.setAttribute("role", "textbox"); li.setAttribute("aria-label", item ? `修改问题：${item.text}` : "添加新问题");
-    if (!item) li.setAttribute("data-placeholder", "继续添加问题…");
-    const row = {item, node:li};
+    const li = document.createElement("li");
+    if (!item) li.className = "batch-new";
+    const field = document.createElement("div");
+    field.className = "batch-text";
+    field.textContent = text;
+    field.contentEditable = "plaintext-only";
+    field.setAttribute("role", "textbox");
+    field.setAttribute("aria-label", item ? `修改问题：${item.text}` : "添加新问题");
+    if (!item) field.setAttribute("data-placeholder", "继续添加问题…");
+    const controls = document.createElement("div");
+    controls.className = "batch-row-actions";
+    const topic = document.createElement("select");
+    topic.className = "topic-input";
+    topic.setAttribute("aria-label", item ? `问题主题：${item.text}` : "新问题主题");
+    topic.append(...batchTopics.map(value => topicOption(value)));
+    topic.value = item ? topicValue(item.topic) : batchDefaultTopic;
+    topic.addEventListener("change", batchChanged);
+    const remove = document.createElement("button");
+    remove.className = "text-button batch-remove";
+    remove.type = "button";
+    remove.textContent = "移除";
+    remove.setAttribute("aria-label", item ? `移除问题：${item.text}` : "移除新问题");
+    controls.append(topic, remove);
+    li.append(field, controls);
+
+    const row = {item, node:li, text:field, topic};
     if (after) {after.node.after(li);batchRows.splice(batchRows.indexOf(after)+1,0,row);}
     else {$("batch-existing").append(li);batchRows.push(row);}
+    remove.addEventListener("click", () => {
+      const index = batchRows.indexOf(row);
+      batchRows.splice(index, 1);
+      li.remove();
+      const last = trailingBatchRow();
+      focusBatchRow(batchRows[index] || last);
+      batchChanged();
+    });
     function edit() {
-      const value=li.textContent.replace(/[\r\n]+/g," ");if(value!==li.textContent)li.textContent=value;
-      trailingBatchRow();syncBatchRows();
+      const value=field.textContent.replace(/[\r\n]+/g," ");if(value!==field.textContent)field.textContent=value;
+      trailingBatchRow();batchChanged();
     }
-    li.addEventListener("input", event => {if(!event.isComposing)edit();});
-    li.addEventListener("compositionend",edit);
-    li.addEventListener("keydown", event => {
+    field.addEventListener("input", event => {if(!event.isComposing)edit();});
+    field.addEventListener("compositionend",edit);
+    field.addEventListener("keydown", event => {
       if(event.key!=="Enter"||event.isComposing)return;
       event.preventDefault();
-      if(!li.textContent.trim()&&!item)return;
+      if(!field.textContent.trim()&&!item)return;
       const next=batchRows[batchRows.indexOf(row)+1];
-      focusBatchRow(next&&!next.item&&!next.node.textContent ? next : createBatchRow(null,"",row));
-      trailingBatchRow();syncBatchRows();
+      focusBatchRow(next&&!next.item&&!next.text.textContent ? next : createBatchRow(null,"",row));
+      trailingBatchRow();batchChanged();
     });
-    li.addEventListener("paste", event => {
+    field.addEventListener("paste", event => {
       const pasted=event.clipboardData?.getData("text/plain");if(!pasted)return;
       event.preventDefault();
-      const lines=pasted.split(/\r?\n/).map(q=>q.replace(/^\s*(?:[•●◦▪]\s*|[-*]\s+)/,"")).filter(q=>q.trim());if(!lines.length)return;
-      let head=li.textContent,tail="";
+      const lines=pasted.split(/\r?\n/).map(stripBullet).filter(q=>q.trim());if(!lines.length)return;
+      let head=field.textContent,tail="";
       const selection=window.getSelection?.();
-      if(selection?.rangeCount){const range=selection.getRangeAt(0);if(li.contains(range.startContainer)&&li.contains(range.endContainer)){const before=range.cloneRange();before.selectNodeContents(li);before.setEnd(range.startContainer,range.startOffset);const ending=range.cloneRange();ending.selectNodeContents(li);ending.setStart(range.endContainer,range.endOffset);head=before.toString();tail=ending.toString();}}
-      li.textContent=head+lines[0]+(lines.length===1?tail:"");
+      if(selection?.rangeCount){const range=selection.getRangeAt(0);if(field.contains(range.startContainer)&&field.contains(range.endContainer)){const before=range.cloneRange();before.selectNodeContents(field);before.setEnd(range.startContainer,range.startOffset);const ending=range.cloneRange();ending.selectNodeContents(field);ending.setStart(range.endContainer,range.endOffset);head=before.toString();tail=ending.toString();}}
+      field.textContent=head+lines[0]+(lines.length===1?tail:"");
       let last=row;for(let i=1;i<lines.length;i++)last=createBatchRow(null,lines[i]+(i===lines.length-1?tail:""),last);
-      trailingBatchRow();syncBatchRows();focusBatchRow(last);
+      trailingBatchRow();batchChanged();focusBatchRow(last);
     });
     return row;
+  }
+  function batchChanges() {
+    const additions = [];
+    const updates = [];
+    const kept = new Set();
+    for (const row of batchRows) {
+      const topic = row.topic.value;
+      const value = row.text.textContent;
+      if (row.item) {
+        kept.add(row.item.id);
+        const text = value.trim();
+        const changes = {};
+        if (text !== row.item.text) changes.text = text;
+        if (topic !== topicValue(row.item.topic)) changes.topic = topic;
+        if (Object.keys(changes).length) updates.push({ base: row.item, changes });
+      } else {
+        const text = stripBullet(value).trim();
+        if (text) additions.push({ text, topic });
+      }
+    }
+    return { additions, updates, removals: batchBase.filter(item => !kept.has(item.id)) };
   }
   function previewSettings() {
     const value = { ...settings };
@@ -149,11 +203,14 @@
     $("status").textContent = waiting ? "正在保存…" : notice;
     $("retry").hidden = !failed;
     $("retry").disabled = !!waiting;
-    $("batch-retry").hidden = !failed;
+    $("batch-retry").hidden = !["batch", "load"].includes(failed?.kind);
     $("batch-retry").disabled = !!waiting;
     $("add").disabled = !ready || !!waiting;
     $("open-topic").disabled = !ready || !!waiting;
     $("open-batch").disabled = !ready;
+    $("close-batch").disabled = !!waiting;
+    $("batch-add").disabled = !!waiting;
+    $("batch-existing").inert = !!waiting;
     $("submit-batch").disabled = !ready || !!waiting;
     $("batch-status").textContent = waiting ? "正在保存…" : notice;
     $("import-local").disabled = !ready || !!waiting;
@@ -169,7 +226,7 @@
     const themes = [...new Set(items.map(q=>q.topic||"未分类"))].sort((a,b)=>a.localeCompare(b,'zh-CN'));
     const customThemes=themes.filter(t=>t!=="未分类");
     const addChoices=["",...new Set([...customThemes,...(addTopic?[addTopic]:[])])];
-    $("new-topic").replaceChildren(...addChoices.map(t=>{const o=document.createElement("option");o.value=t;o.textContent=t||"未分类";return o;}));$("new-topic").value=addTopic;
+    $("new-topic").replaceChildren(...addChoices.map(t=>topicOption(t)));$("new-topic").value=addTopic;
     if(topicFilter&&!themes.includes(topicFilter))topicFilter="";
     $("dashboard-topic").replaceChildren(...["",...themes].map(t=>{const o=document.createElement("option");o.value=t;o.textContent=(t||"全部主题")+"（"+(t?items.filter(q=>(q.topic||"未分类")===t).length:items.length)+"）";return o;}));$("dashboard-topic").value=topicFilter;
     const ids = new Set(items.map((item) => item.id));
@@ -228,7 +285,7 @@
       row.element.hidden=!!topicFilter&&(item.topic||"未分类")!==topicFilter;
       const choices=["",...customThemes,"__new__"];
       const topicSignature=JSON.stringify(choices);
-      if(row.topicSignature!==topicSignature){row.topic.replaceChildren(...choices.map(t=>{const o=document.createElement("option");o.value=t;o.textContent=t==="__new__"?"＋ 新建主题":t||"未分类";return o;}));row.topicSignature=topicSignature;}
+      if(row.topicSignature!==topicSignature){row.topic.replaceChildren(...choices.map(t=>topicOption(t,t==="__new__"?"＋ 新建主题":undefined)));row.topicSignature=topicSignature;}
       row.topic.disabled=!ready||!!waiting;
       if(document.activeElement!==row.topic)row.topic.value=item.topic||"";
       const text = drafts.get(item.id)?.text ?? item.text;
@@ -274,14 +331,34 @@
   function nextItems(latest, op, force) {
     let next = latest.map((item) => ({ ...item }));
     if (op.kind === "batch") {
-      for (const edit of op.updates) {
-        const item = next.find(q => q.id === edit.id);
+      const byId = new Map(next.map(item => [item.id, item]));
+      for (const { base, changes } of op.updates) {
+        const item = byId.get(base.id);
         if (!item) throw new Error("有问题已被移除，你的修改仍保留在窗口中。");
-        if (!force && item.text !== edit.baseText && item.text !== edit.text.trim()) throw new Error("有问题已在别处修改。你的内容已保留，可点重试保存。");
-        item.text = edit.text.trim();
+        const currentTopic = topicValue(item.topic);
+        const textConflict = "text" in changes && item.text !== base.text && item.text !== changes.text;
+        const topicConflict = "topic" in changes && currentTopic !== topicValue(base.topic) && currentTopic !== changes.topic;
+        if (!force && (textConflict || topicConflict)) throw new Error("有问题或主题已在别处修改。你的内容已保留，可点重试保存。");
+        Object.assign(item, changes);
       }
-      const existing = new Set(next.map(q => q.text));
-      next.push(...op.texts.filter(text => !existing.has(text)).map(text => ({ id: null, text, created_at: null, topic: op.topic || "" })));
+      const removed = new Set();
+      for (const base of op.removals) {
+        const item = byId.get(base.id);
+        if (!force && item && (item.text !== base.text || topicValue(item.topic) !== topicValue(base.topic))) {
+          throw new Error("要移除的问题已在别处修改。可点重试确认移除。");
+        }
+        removed.add(base.id);
+      }
+      next = next.filter(item => !removed.has(item.id));
+      const existing = new Map(next.map(item => [item.text, topicValue(item.topic)]));
+      for (const { text, topic } of op.additions) {
+        if (existing.has(text)) {
+          if (existing.get(text) !== topic) throw new Error("有重复的问题被选为不同主题，请修改后重试。");
+          continue;
+        }
+        next.push({ id: null, text, created_at: null, topic });
+        existing.set(text, topic);
+      }
     }
     else if (op.kind === "add") {
       const existing = new Set(next.map((item) => item.text));
@@ -344,10 +421,10 @@
       try {
         await persistOperation(op, force);
         if (!failed || (failed.kind === op.kind && failed.id === op.id && failed.key === op.key)) { failed = null; notice = "已保存"; }
-        if (["add", "batch"].includes(op.kind) && $(op.field || "new-questions").value === op.input) {
-          $(op.field || "new-questions").value = "";
-          if (op.field === "batch-input") $("batch-dialog").close();
-          else resizeNewQuestions();
+        if (op.kind === "batch") $("batch-dialog").close();
+        if (op.kind === "add" && $("new-questions").value === op.input) {
+          $("new-questions").value = "";
+          resizeNewQuestions();
         }
         if (op.kind === "remove") drafts.delete(op.id);
         return true;
@@ -403,24 +480,47 @@
   $("topic-name").addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.isComposing){event.preventDefault();$("create-topic").click();}});
   $("dashboard-topic").addEventListener("change",()=>{topicFilter=$("dashboard-topic").value;renderRows();});
   $("new-questions").addEventListener("input", resizeNewQuestions);
+  const batchDialog = $("batch-dialog");
   $("open-batch").addEventListener("click", () => {
-    batchBase = items.map(item => ({...item})); batchEdits.clear();
-    const pending=parseQuestions($("batch-input").value);batchRows=[];$("batch-existing").replaceChildren();
-    batchBase.forEach(item=>createBatchRow(item,item.text));
-    pending.forEach(text=>createBatchRow(null,text));trailingBatchRow();
+    batchDefaultTopic = topicValue(topicFilter);
+    batchTopics = [...new Set(["", ...items.map(item => topicValue(item.topic))])].sort((a,b) => a.localeCompare(b, "zh-CN"));
+    batchBase = items.filter(item => !topicFilter || (topicValue(item.topic) || "未分类") === topicFilter);
+    batchRows = [];
+    $("batch-existing").replaceChildren();
+    $("batch-scope").textContent = topicFilter || "全部主题";
+    for (const item of batchBase) createBatchRow(item, item.text);
+    trailingBatchRow();
     document.documentElement.dataset.batchOpen = "true";
-    $("batch-dialog").showModal();
-    $("batch-existing").scrollTop=$("batch-existing").scrollHeight;
+    batchDialog.showModal();
+    $("batch-existing").scrollTop = 0;
+    batchChanged();
   });
-  $("batch-dialog").addEventListener("close", () => {delete document.documentElement.dataset.batchOpen; batchEdits.clear();});
-  $("close-batch").addEventListener("click", () => $("batch-dialog").close());
+  batchDialog.addEventListener("close", () => {
+    delete document.documentElement.dataset.batchOpen;
+    batchBase = [];
+    batchRows = [];
+    $("batch-existing").replaceChildren();
+    if (failed?.kind === "batch") { failed = null; batchChanged(); }
+  });
+  batchDialog.addEventListener("cancel", event => { if (waiting) event.preventDefault(); });
+  function isBatchBackdrop(event) {
+    if (event.target !== batchDialog) return false;
+    const { top, right, bottom, left } = batchDialog.getBoundingClientRect();
+    return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom;
+  }
+  let pressedBackdrop = false;
+  batchDialog.addEventListener("pointerdown", event => { pressedBackdrop = isBatchBackdrop(event); });
+  batchDialog.addEventListener("click", event => {
+    if (pressedBackdrop && isBatchBackdrop(event) && !waiting) batchDialog.close();
+    pressedBackdrop = false;
+  });
+  $("close-batch").addEventListener("click", () => { if (!waiting) batchDialog.close(); });
+  $("batch-add").addEventListener("click", () => focusBatchRow(trailingBatchRow()));
   function submitBatch(force = false) {
     if (!ready || waiting) return;
-    const input=$("batch-input").value;
-    const texts = parseQuestions(input);
-    const updates = batchBase.filter(item => batchEdits.has(item.id)).map(item => ({id:item.id,baseText:item.text,text:batchEdits.get(item.id)}));
-    if (!texts.length && !updates.length) { notice="没有需要更新的内容。"; status(); return; }
-    return enqueue({kind:"batch",texts,updates,input,field:"batch-input"}, force);
+    const changes = batchChanges();
+    if (!Object.values(changes).some(list => list.length)) { notice="没有需要更新的内容。"; status(); return; }
+    return enqueue({kind:"batch", ...changes}, force);
   }
   $("submit-batch").addEventListener("click", () => submitBatch());
   window.addEventListener("resize", resizeNewQuestions);
@@ -459,6 +559,6 @@
     const poll = setInterval(() => { if (!document.hidden) void refresh(); }, 5000);
     window.addEventListener("beforeunload", () => { unsubscribe?.(); clearInterval(poll); });
   } else window.addEventListener("storage", (event) => { if (event.key === KEY) void refresh(); });
-  window.addEventListener("beforeunload", (event) => { if (drafts.size || settingDrafts.size || batchEdits.size || ($("batch-dialog").open && $("batch-input").value.trim()) || waiting) { event.preventDefault(); event.returnValue = ""; } });
+  window.addEventListener("beforeunload", (event) => { if (drafts.size || settingDrafts.size || waiting || (batchDialog.open && Object.values(batchChanges()).some(list => list.length))) { event.preventDefault(); event.returnValue = ""; } });
   void refresh();
 })();

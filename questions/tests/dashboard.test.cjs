@@ -74,36 +74,75 @@ test('leaving an untouched inline field cannot overwrite a remote change',async(
   const page=setup();await tick();page.previewEdit('name','未输入的旧内容',true);await tick();assert.equal(page.saved().settings,undefined);
 });
 
-test('batch entry shows existing plain text and appends distinct newline questions immediately',async()=>{
-  const page=setup();await tick();page.fire('open-batch');assert.equal(page.el('batch-existing').children[0].textContent,'旧问题');assert.equal(page.el('batch-dialog').open,true);
-  page.el('batch-input').value='旧问题\n新问题甲\n\n新问题甲\n新问题乙';await page.fire('submit-batch');assert.deepEqual(page.saved().questions,['旧问题','新问题甲','新问题乙']);assert.equal(page.saved().questionMeta[0].created_at,'2020-01-01T00:00:00.000Z');assert.equal(page.el('batch-dialog').open,false);assert.equal(page.el('batch-input').value,'');
-});
+const batchList = page => page.el('batch-existing').children;
+const batchText = row => row.children[0];
+const batchTopic = row => row.children[1].children[0];
+const batchRemove = row => row.children[1].children[1].handlers.click();
+function batchPaste(page, text) {
+  batchText(batchList(page).at(-1)).handlers.paste({clipboardData:{getData:()=>text},preventDefault(){}});
+}
 
-test('batch editor keeps bullets, stages changes and saves edits plus bullet-prefixed additions atomically',async()=>{
-  const page=setup();await tick();page.fire('open-batch');const item=page.el('batch-existing').children[0];assert.equal(item.contentEditable,'plaintext-only');item.textContent='改过的问题';item.handlers.input({isComposing:false});assert.deepEqual(page.saved().questions,['旧问题']);
-  page.el('batch-input').value='• 新问题甲\n- 新问题乙\n• 新问题甲';await page.fire('submit-batch');assert.deepEqual(page.saved().questions,['改过的问题','新问题甲','新问题乙']);assert.equal(page.saved().questionMeta[0].created_at,'2020-01-01T00:00:00.000Z');
+test('the manager stages edits and saves them with distinct pasted questions',async()=>{
+  const page=setup();await tick();page.fire('open-batch');
+  const item=batchText(batchList(page)[0]);
+  assert.equal(item.contentEditable,'plaintext-only');
+  item.textContent='改过的问题';item.handlers.input({isComposing:false});
+  batchPaste(page,'• 新问题甲\n- 新问题乙\n• 新问题甲');
+  assert.deepEqual(page.saved().questions,['旧问题']);
+  await page.fire('submit-batch');
+  assert.deepEqual(page.saved().questions,['改过的问题','新问题甲','新问题乙']);
+  assert.equal(page.saved().questionMeta[0].created_at,'2020-01-01T00:00:00.000Z');
+  assert.equal(page.el('batch-dialog').open,false);
 });
 
 test('a concurrent edit prevents the entire batch from overwriting or partially appending',async()=>{
   let writes=0;let deck={revision:0,items:[{id:'one',text:'原问题',created_at:'2020-01-01T00:00:00Z'}]};
   const service={load:async()=>JSON.parse(JSON.stringify(deck)),subscribe(){return()=>{};},async change(action,version,{questions}){writes++;deck={revision:deck.revision+1,items:questions.map(q=>({...q,id:q.id||'new-id',created_at:'2020-01-01T00:00:00Z'}))};return{status:'ok',deck};}};
-  const page=setup({service});await tick();page.fire('open-batch');const item=page.el('batch-existing').children[0];item.textContent='本机修改';item.handlers.input({isComposing:false});page.el('batch-input').value='• 待加入的问题';deck.items[0].text='别处修改';deck.revision++;
+  const page=setup({service});await tick();page.fire('open-batch');const item=batchText(batchList(page)[0]);item.textContent='本机修改';item.handlers.input({isComposing:false});batchPaste(page,'• 待加入的问题');deck.items[0].text='别处修改';deck.revision++;
   await page.fire('submit-batch');assert.equal(writes,0);assert.equal(page.el('batch-dialog').open,true);assert.equal(page.el('batch-retry').hidden,false);assert.equal(item.textContent,'本机修改');await page.fire('batch-retry');assert.deepEqual(deck.items.map(q=>q.text),['本机修改','待加入的问题']);assert.equal(writes,1);
 });
 
-test('the unified list continues from its final bullet and always leaves a blank row',async()=>{
-  const page=setup();await tick();page.fire('open-batch');const list=page.el('batch-existing');const first=list.children.at(-1);assert.equal(first['data-placeholder'],'继续添加问题…');first.textContent='末尾新增的问题';first.handlers.input({isComposing:false});assert.equal(list.children.at(-1).textContent,'');first.handlers.keydown({key:'Enter',isComposing:false,preventDefault(){}});const next=list.children.at(-1);next.textContent='再加一个问题';next.handlers.input({isComposing:false});await page.fire('submit-batch');assert.deepEqual(page.saved().questions,['旧问题','末尾新增的问题','再加一个问题']);
+test('the unified list continues from its final question and always leaves a blank row',async()=>{
+  const page=setup();await tick();page.fire('open-batch');const first=batchText(batchList(page).at(-1));assert.equal(first['data-placeholder'],'继续添加问题…');first.textContent='末尾新增的问题';first.handlers.input({isComposing:false});assert.equal(batchText(batchList(page).at(-1)).textContent,'');first.handlers.keydown({key:'Enter',isComposing:false,preventDefault(){}});const next=batchText(batchList(page).at(-1));next.textContent='再加一个问题';next.handlers.input({isComposing:false});await page.fire('submit-batch');assert.deepEqual(page.saved().questions,['旧问题','末尾新增的问题','再加一个问题']);
 });
 
-test('pasting a bullet list at the end creates individual editable bullets',async()=>{
-  const page=setup();await tick();page.fire('open-batch');const list=page.el('batch-existing');const tail=list.children.at(-1);let prevented=false;tail.handlers.paste({clipboardData:{getData:()=> '• 粘贴问题甲\n- 粘贴问题乙'},preventDefault(){prevented=true;}});assert.equal(prevented,true);assert.deepEqual(list.children.map(n=>n.textContent),['旧问题','粘贴问题甲','粘贴问题乙','']);await page.fire('submit-batch');assert.deepEqual(page.saved().questions,['旧问题','粘贴问题甲','粘贴问题乙']);
+test('the filtered manager preselects the topic for every pasted question and saves per-question changes',async()=>{
+  const page=setup();await tick();
+  page.el('new-topic').value='爱情';page.el('new-questions').value='要换主题\n要移除';await page.fire('add');
+  const topic=page.rows()[0].children.at(-1);
+  topic.value='友情';topic.handlers.change();await tick();
+  page.el('dashboard-topic').value='爱情';page.fire('dashboard-topic','change');
+  assert.equal(page.rows()[0].hidden,true);
+  page.fire('open-batch');
+  assert.deepEqual(batchList(page).map(row=>batchText(row).textContent),['要换主题','要移除','']);
+  assert.equal(batchTopic(batchList(page).at(-1)).value,'爱情');
+  batchRemove(batchList(page)[1]);
+  batchTopic(batchList(page)[0]).value='友情';
+  batchPaste(page,'• 批量新增甲\n- 批量新增乙\n批量新增丙');
+  const staged=batchList(page);
+  assert.deepEqual(staged.map(row=>batchTopic(row).value),['友情','爱情','爱情','爱情','爱情']);
+  batchTopic(staged[3]).value='';
+  assert.deepEqual(page.saved().questions,['旧问题','要换主题','要移除']);
+  await page.fire('submit-batch');
+  assert.deepEqual(page.saved().questions,['旧问题','要换主题','批量新增甲','批量新增乙','批量新增丙']);
+  assert.deepEqual(page.saved().questionMeta.map(q=>q.topic),['友情','友情','爱情','爱情','']);
 });
 
-test('themes persist on additions and individual changes, while batch additions remain uncategorized',async()=>{
- const page=setup();await tick();page.el('new-topic').value='爱情';page.el('new-questions').value='主题问题';await page.fire('add');assert.equal(page.saved().questionMeta[1].topic,'爱情');
- const row=page.rows()[0];const topic=row.children.at(-1);topic.value='友情';topic.handlers.change();await tick();assert.equal(page.saved().questionMeta[0].topic,'友情');
- page.el('dashboard-topic').value='爱情';page.fire('dashboard-topic','change');assert.equal(page.rows()[0].hidden,true);assert.equal(page.rows()[1].hidden,false);
- page.fire('open-batch');const tail=page.el('batch-existing').children.at(-1);tail.textContent='批量新增';tail.handlers.input({isComposing:false});await page.fire('submit-batch');assert.deepEqual(page.saved().questionMeta.map(q=>q.topic),['友情','爱情','']);
+test('clicking the backdrop closes the manager without saving staged changes',async()=>{
+  const page=setup();await tick();page.fire('open-batch');
+  batchRemove(batchList(page)[0]);
+  await page.fire('submit-batch');
+  assert.match(page.el('batch-status').textContent,/1–500 个问题/);
+  const dialog=page.el('batch-dialog');
+  dialog.getBoundingClientRect=()=>({left:20,right:300,top:20,bottom:400});
+  const inside={target:dialog,clientX:40,clientY:40};
+  const outside={target:dialog,clientX:10,clientY:40};
+  dialog.handlers.pointerdown(inside);dialog.handlers.click(outside);
+  assert.equal(dialog.open,true);
+  dialog.handlers.pointerdown(outside);dialog.handlers.click(outside);
+  assert.equal(dialog.open,false);
+  page.fire('open-batch');
+  assert.deepEqual(batchList(page).map(row=>batchText(row).textContent),['旧问题','']);
 });
 
 test('the new theme button saves a seventh theme with the next question',async()=>{

@@ -43,16 +43,29 @@
 .add-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:10px; margin-top:auto; }
 .add-actions :is(.primary,.secondary) { min-height:34px; padding:7px 12px; }
 #open-topic { margin-inline-end:auto; }
-.batch-dialog { width:min(560px,calc(100% - 32px)); max-height:85vh; overflow:auto; overscroll-behavior:contain; padding:26px; border:1px solid var(--line); border-radius:12px; background:var(--paper); color:var(--ink); }
+.batch-dialog { width:min(660px,calc(100% - 24px)); max-height:85dvh; overflow:auto; overscroll-behavior:contain; padding:clamp(14px,4vw,26px); border:1px solid var(--line); border-radius:12px; background:var(--paper); color:var(--ink); }
 .batch-dialog::backdrop { background:rgba(0,0,0,.85); }
 html[data-batch-open],html[data-batch-open] body { overflow:hidden; overscroll-behavior:none; }
-.batch-heading { display:flex; align-items:center; justify-content:space-between; }.batch-heading h2 { font-size:21px; font-family:SimSun,serif; font-weight:400; margin:0; }.batch-heading button { background:transparent; border:0; font-size:24px; color:var(--muted); }
-.batch-existing { max-height:48vh; min-height:180px; overflow:auto; padding:0 8px 0 24px; margin:26px 0 20px; font-family:SimSun,serif; font-size:17px; line-height:1.9; overscroll-behavior:contain; }.batch-existing li { margin-bottom:10px; white-space:pre-wrap; overflow-wrap:anywhere; }
-.batch-existing li[contenteditable] { cursor:text; outline:none; border-radius:3px; min-height:1.8em; }
-.batch-existing li[contenteditable]:hover,.batch-existing li[contenteditable]:focus { background:var(--soft); }
-.batch-existing li[data-placeholder]:empty::before { content:attr(data-placeholder); color:var(--muted); opacity:.65; pointer-events:none; }
-.batch-existing li[data-placeholder]:empty::marker { color:var(--muted); }
+.batch-heading { display:flex; align-items:center; justify-content:space-between; }
+.batch-heading h2 { margin:0; font:21px SimSun,serif; }
+.batch-heading button { width:40px; height:40px; background:transparent; border:0; font-size:24px; color:var(--muted); }
+.batch-scope { margin:0 0 12px; color:var(--muted); font-size:12px; }
+.batch-existing { max-height:50dvh; overflow:auto; padding:0 4px 0 0; margin:0 0 16px; list-style:none; overscroll-behavior:contain; border-block:1px solid var(--line); }
+.batch-existing li { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:12px; padding:12px 0; }
+.batch-existing li + li { border-top:1px solid var(--line); }
+.batch-text { min-height:2em; padding:3px 6px; border-radius:4px; font:17px/1.65 SimSun,serif; cursor:text; white-space:pre-wrap; overflow-wrap:anywhere; }
+.batch-text:hover,.batch-text:focus { background:var(--soft); }
+.batch-text:focus-visible,.batch-row-actions select:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+.batch-text[data-placeholder]:empty::before { content:attr(data-placeholder); color:var(--muted); pointer-events:none; }
+.batch-row-actions { display:flex; align-items:center; gap:8px; }
+.batch-row-actions select { width:clamp(92px,22vw,144px); text-overflow:ellipsis; }
+.batch-row-actions option { background:var(--paper); color:var(--ink); }
+.batch-remove { min-height:34px; min-width:36px; }
+.batch-new:last-child:has(.batch-text:empty) .batch-remove { visibility:hidden; }
+.batch-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:12px; }
+#batch-add { margin-inline-end:auto; }
 #batch-status { color:var(--muted); font-size:12px; line-height:1.8; }
+@media(max-width:520px) { .batch-existing li { grid-template-columns:1fr; gap:4px; } .batch-row-actions { justify-content:flex-end; } }
 @media(max-width:760px) { .workspace { grid-template-columns:1fr; gap:20px; } .preview-panel { max-width:580px; width:100%; margin:auto; } .add-panel { margin:0 4px; } }
 @media(max-width:480px) { .dashboard { width:calc(100% - 28px); padding-top:24px; } .dashboard-intro { margin-top:36px; } .question-rows { gap:20px; } .question-row { padding:29px 18px 18px; } .add-panel { padding:34px 22px 22px; } .primary,.secondary { padding:8px 11px; } }
 
