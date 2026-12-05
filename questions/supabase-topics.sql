@@ -117,16 +117,13 @@ begin
   d.remaining:=array(select generate_series(0,jsonb_array_length(d.questions)-1));d.current:=null;d.revealed:=false;
  elsif p_action='draw' then
   if p_slot is distinct from 0 then raise exception 'Invalid slot'; end if;
-  if t->>'card' is not null then t:=jsonb_set(t,'{card}','null');
-  else
-   pool:=array(select i from unnest(d.remaining) i where i=any(eligible)); fresh:=cardinality(pool)=0; previous:=(t->>'last')::integer;
-   if fresh then pool:=eligible;d.remaining:=array(select generate_series(0,jsonb_array_length(d.questions)-1));t:=jsonb_set(t,'{history}','[]');end if;
-   select i into chosen from unnest(pool) i where not fresh or cardinality(pool)=1 or previous is null or i<>previous order by random() limit 1;
-   if chosen is null then raise exception 'No questions';end if;
-   t:=t||jsonb_build_object('card',chosen,'last',chosen);
-   if t->>'play'='multiple' then t:=jsonb_set(t,'{history}',(t->'history')||jsonb_build_array(chosen));end if;
-   d.remaining:=array_remove(d.remaining,chosen); d.current:=chosen;d.revealed:=true;
-  end if;
+  pool:=array(select i from unnest(d.remaining) i where i=any(eligible)); fresh:=cardinality(pool)=0; previous:=(t->>'last')::integer;
+  if fresh then pool:=eligible;d.remaining:=array(select generate_series(0,jsonb_array_length(d.questions)-1));t:=jsonb_set(t,'{history}','[]');end if;
+  select i into chosen from unnest(pool) i where not fresh or cardinality(pool)=1 or previous is null or i<>previous order by random() limit 1;
+  if chosen is null then raise exception 'No questions';end if;
+  t:=t||jsonb_build_object('card',chosen,'last',chosen);
+  if t->>'play'='multiple' then t:=jsonb_set(t,'{history}',(t->'history')||jsonb_build_array(chosen));end if;
+  d.remaining:=array_remove(d.remaining,chosen); d.current:=chosen;d.revealed:=true;
  else raise exception 'Invalid action';end if;
  update public.question_decks set table_state=t,remaining=d.remaining,current=d.current,revealed=d.revealed,revision=d.revision+1,last_action='table',updated_at=now() where id=p_id returning * into d;
  perform realtime.send(jsonb_build_object('revision',d.revision),'deck_updated','question-deck:'||p_id::text,false);

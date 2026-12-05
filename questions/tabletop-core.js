@@ -17,17 +17,15 @@
    if(typeof value?.topic!=='string'||value.topic.length>30)throw Error('主题不正确');
    Object.assign(next,initial(),{play:next.play,topic:value.topic});pool=Array.from({length:total},(_,i)=>i);
   }else if(action==='draw'){
-   if(next.card!==null)next.card=null;
-   else{
-    const eligible=Array.from({length:total},(_,i)=>i).filter(i=>!next.topic||(topics[i]||'未分类')===next.topic);
-    const available=pool.filter(i=>eligible.includes(i));const fresh=!available.length;if(fresh){pool=Array.from({length:total},(_,i)=>i);next.history=[];}
-    if(!pool.length)throw Error('题库中没有问题。');
-    const active=fresh?eligible:available;
-    const choices=fresh&&active.length>1?active.filter(i=>i!==next.last):active;
-    if(!choices.length)throw Error('这个主题还没有问题。');
-    const picked=choices[Math.floor(random()*choices.length)];next.card=picked;next.last=picked;
-    pool=pool.filter(i=>i!==picked);if(next.play==='multiple')next.history.push(picked);
-   }
+   const eligible=Array.from({length:total},(_,i)=>i).filter(i=>!next.topic||(topics[i]||'未分类')===next.topic);
+   const available=pool.filter(i=>eligible.includes(i));const fresh=!available.length;
+   if(fresh){pool=Array.from({length:total},(_,i)=>i);next.history=[];}
+   if(!pool.length)throw Error('题库中没有问题。');
+   const active=fresh?eligible:available;
+   const choices=fresh&&active.length>1?active.filter(i=>i!==next.last):active;
+   if(!choices.length)throw Error('这个主题还没有问题。');
+   const picked=choices[Math.floor(random()*choices.length)];next.card=picked;next.last=picked;
+   pool=pool.filter(i=>i!==picked);if(next.play==='multiple')next.history.push(picked);
   }else throw Error('操作不正确');
   return {table:next,remaining:pool};
  }

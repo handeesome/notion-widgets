@@ -8,6 +8,7 @@
  let revision=-1, ready=preview||!cloud, busy=false, poll, unsubscribe, motionTimer;
  const slots=new Map(), fields={frontTop:'封面上方',invitation:'封面标题',frontBottom:'封面下方',backTop:'问题上方',backBottom:'问题下方'};
  if(['light','dark'].includes(params.get('theme'))) document.documentElement.dataset.theme=params.get('theme');
+ if(!preview && window.self===window.top) document.documentElement.classList.add('table-standalone');
  $('manage-questions').href='./dashboard.html'+(params.has('id')?'?id='+encodeURIComponent(params.get('id')):'');
  function status(text=''){ $('sync-status').textContent=text;$('sync-status').hidden=!text; }
  function saveLocal(){if(preview||cloud)return;try{const old=JSON.parse(localStorage.getItem(KEY))||{};localStorage.setItem(KEY,JSON.stringify({...old,table,tableSource:questions,remaining}));}catch{status('当前浏览器无法保存进度。');}}
@@ -30,18 +31,23 @@
   const count=1;const root=$('table-cards');
   for(const [i,row]of slots)if(i>=count){row.el.remove();slots.delete(i);}
   for(let i=0;i<count;i++){
-   let row=slots.get(i);if(!row){const el=document.createElement('article');el.className='table-slot';el.innerHTML='<p class="slot-label"></p><div class="table-card"><div class="table-face table-front"><div class="table-copy-small" data-copy="frontTop"></div><div class="table-content"><div class="deck-art" aria-hidden="true"><span></span><span></span><span>?</span></div><h1 data-copy="invitation"></h1></div><div class="table-copy-small" data-copy="frontBottom"></div></div><div class="table-face table-back"><div class="table-copy-small" data-copy="backTop"></div><div class="table-content"><span class="sample-label"></span><h1 class="drawn-question"></h1></div><div class="table-copy-small" data-copy="backBottom"></div></div></div><button class="table-hit" type="button"></button>';
-    root.append(el);row={el,card:el.querySelector('.table-card'),hit:el.querySelector('button')};slots.set(i,row);row.hit.addEventListener('click',()=>act('draw',i));el.querySelectorAll('[data-copy]').forEach(n=>editable(n,n.dataset.copy));el.querySelectorAll('.table-content').forEach(n=>n.addEventListener('click',e=>{if(!e.target.closest('.preview-copy'))void act('draw',i);}));
+   let row=slots.get(i);if(!row){const el=document.createElement('article');el.className='table-slot';el.innerHTML='<p class="slot-label"></p><div class="table-card"><div class="table-face table-front"><div class="table-copy-small" data-copy="frontTop"></div><div class="table-content"><div class="deck-art" aria-hidden="true"><span></span><span></span><span>?</span></div><h1 data-copy="invitation"></h1></div><div class="table-copy-small" data-copy="frontBottom"></div></div><div class="table-face table-back"><div class="table-copy-small" data-copy="backTop"></div><div class="table-content"><span class="sample-label"></span><h1 class="drawn-question" aria-live="polite"></h1></div><div class="table-copy-small" data-copy="backBottom"></div></div></div><button class="table-hit" type="button"></button>';
+    root.append(el);row={el,card:el.querySelector('.table-card'),hit:el.querySelector('button'),question:el.querySelector('.drawn-question')};slots.set(i,row);row.hit.addEventListener('click',()=>act('draw',i));el.querySelectorAll('[data-copy]').forEach(n=>editable(n,n.dataset.copy));el.querySelectorAll('.table-content').forEach(n=>n.addEventListener('click',e=>{if(!e.target.closest('.preview-copy'))void act('draw',i);}));
    }
    const index=table.card,open=Number.isInteger(index)&&index>=0&&index<questions.length;
    row.el.querySelector('.slot-label').hidden=true;
    const instant=!animate&&row.card.classList.contains('open')!==open;if(instant)row.card.classList.add('instant');row.card.classList.toggle('open',open);if(instant){void row.card.offsetWidth;row.card.classList.remove('instant');}
    row.el.querySelector('.table-front').setAttribute('aria-hidden',String(open));row.el.querySelector('.table-back').setAttribute('aria-hidden',String(!open));
-   // Keep the outgoing question on its back until the next reveal, so closing never flashes blank.
-   if(open)row.el.querySelector('.drawn-question').textContent=questions[index];
+   // Preserve the outgoing text during a flip to the cover. Reset scrolling only for a new question.
+   if(open&&row.question.textContent!==questions[index]){
+    row.question.textContent=questions[index];
+    row.question.parentElement.scrollTop=0;
+   }
    row.el.querySelector('.sample-label').textContent=preview?'示例问题':'';
    row.el.querySelectorAll('[data-copy]').forEach(n=>{copy(n,n.dataset.copy);if(preview){const visible=n.closest('.table-back')?open:!open;n.contentEditable=visible&&ready?'plaintext-only':'false';n.tabIndex=visible&&ready?0:-1;}});
-   row.hit.setAttribute('aria-label',open?'返回牌背':'抽取问题卡');row.hit.disabled=busy||!ready;
+   row.hit.textContent=open?'下一题':'';
+   row.hit.setAttribute('aria-label',open?'下一题':'抽取问题卡');
+   row.hit.setAttribute('aria-disabled',String(busy||!ready));row.hit.disabled=!ready;
   }
   $('play-toggle').disabled=busy||!ready;
   $('draw-history').hidden=table.play!=='multiple'||!table.history.length;
@@ -51,10 +57,10 @@
  }
  function accept(deck,animate){if(deck.revision<revision)return;const changed=JSON.stringify(table)!==JSON.stringify(deck.table);questions=deck.questions;topics=deck.items.map(q=>q.topic||'');remaining=deck.remaining;table=deck.table||window.QuestionTable.initial();settings=window.QuestionPresentation.normalize(deck.settings);revision=deck.revision;ready=true;render(animate&&changed);}
  async function load(animate=false){if(busy)return;try{accept(await cloud.load(),animate);status();}catch(e){ready=false;status(e.message);render();}}
- async function act(action,slot=0,value=null){if(busy||!ready)return;busy=true;render();try{
+ async function act(action,slot=0,value=null){if(busy||!ready)return;const flipping=action==='draw'&&table.card===null;busy=true;render();try{
    if(cloud){const result=await cloud.tableChange(action,revision,slot,value);accept(result.deck,true);if(result.status==='conflict')status('其他设备刚更新了卡桌，请再点一次。');else status();}
    else{const result=window.QuestionTable.act(table,remaining,questions.length,action,slot,value,Math.random,topics);table=result.table;remaining=result.remaining;saveLocal();render(true);status();}
-   if(action==='draw'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){clearTimeout(motionTimer);motionTimer=setTimeout(()=>{busy=false;render(true);},600);return;}
+   if(flipping&&table.card!==null&&!matchMedia('(prefers-reduced-motion: reduce)').matches){clearTimeout(motionTimer);motionTimer=setTimeout(()=>{busy=false;render(true);},600);return;}
   }catch(e){status(e.message);if(cloud&&!e.message.includes('题目不足'))ready=false;}busy=false;render(true);}
  $('play-toggle').addEventListener('click',()=>{ $('draw-history').open=false;void act('configure',0,{play:table.play==='single'?'multiple':'single'}); });
  if(preview){document.documentElement.classList.add('table-preview');$('preview-heading').hidden=false;$('manage-questions').hidden=true;remaining=questions.map((_,i)=>i);
