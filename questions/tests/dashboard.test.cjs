@@ -8,6 +8,9 @@ function setup({service=null}={}) {
   const nodes=new Map();const timers=new Map();const events={};let timerID=0;
   const node=()=>({children:[],handlers:{},style:{},classList:{toggle(){}},scrollHeight:71,value:'',textContent:'',hidden:false,disabled:false,focus(){},showModal(){this.open=true;},close(){this.open=false;this.handlers.close?.();},replaceChildren(...items){this.children=[];this.append(...items);},append(...items){for(const item of items){this.children.push(item);item.parent=this;}},after(item){item.parent=this.parent;this.parent.children.splice(this.parent.children.indexOf(this)+1,0,item);},remove(){if(this.parent)this.parent.children=this.parent.children.filter(x=>x!==this);},addEventListener(t,f){this.handlers[t]=f;},setAttribute(k,v){this[k]=v;}});
   const el=id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);};
+  const quickGrid=el('quick-grid');
+  quickGrid.append(el('quick-add-note'));
+  quickGrid.insertBefore=(note,before)=>{note.parent=quickGrid;quickGrid.children.splice(quickGrid.children.indexOf(before),0,note);};
   const frame={postMessage(){}};el('widget-preview').contentWindow=frame;
   let stored=JSON.stringify({questions:['旧问题'],questionMeta:[{id:'old-id',created_at:'2020-01-01T00:00:00.000Z'}],mode:'box'});
   vm.runInNewContext(source,{window:{QUESTION_CARDS:['示例问题'],QuestionCloud:service?{create:()=>service}:null,addEventListener:(type,fn)=>{events[type]=fn;}},document:{hidden:false,activeElement:null,documentElement:{dataset:{}},getElementById:el,createElement:node},location:{origin:'https://widgets.test',search:service?'?id=cloud':''},URLSearchParams,Date,Intl,crypto:require('node:crypto').webcrypto,localStorage:{getItem:()=>stored,setItem:(k,v)=>{stored=v;}},setTimeout(fn){const id=++timerID;timers.set(id,fn);return id;},clearTimeout:id=>timers.delete(id),setInterval(){return 1;},clearInterval(){}});
@@ -72,6 +75,19 @@ test('removed visual mode and theme controls or untrusted senders cannot change 
 
 test('leaving an untouched inline field cannot overwrite a remote change',async()=>{
   const page=setup();await tick();page.previewEdit('name','未输入的旧内容',true);await tick();assert.equal(page.saved().settings,undefined);
+});
+
+test('the preview saves reordered topics without editing the questions',async()=>{
+  const page=setup();await tick();
+  page.el('new-topic').value='友情';page.el('new-questions').value='友情题';await page.fire('add');
+  const reorder=order=>page.events.message({origin:'https://widgets.test',source:page.el('widget-preview').contentWindow,data:{type:'question-preview-topic-order',order}});
+  reorder(['友情','','未分类']);await tick();
+  assert.deepEqual(page.saved().settings.topicOrder,['友情','','未分类']);
+  reorder(['','未分类','友情']);await tick();
+  assert.deepEqual(page.saved().settings.topicOrder,['','未分类','友情']);
+  reorder(['友情','友情','']);await tick();
+  assert.deepEqual(page.saved().settings.topicOrder,['','未分类','友情']);
+  assert.deepEqual(page.saved().questions,['旧问题','友情题']);
 });
 
 const batchList = page => page.el('batch-existing').children.filter(row => !row.hidden);
@@ -165,21 +181,27 @@ test('changing the manager filter preserves pending changes and updates the blan
   assert.deepEqual(page.saved().questionMeta.map(item=>item.topic),['友情','友情']);
 });
 
-test('quick choices have a separate note gallery and a manager scoped to that topic',async()=>{
+test('quick choices can be added, edited and removed in their note gallery',async()=>{
   const page=setup();await tick();
   page.fire('open-quick');
-  assert.equal(page.el('quick-empty').hidden,false);
-  page.fire('manage-quick');
-  assert.deepEqual(batchList(page).map(row=>batchText(row).textContent),['']);
-  assert.equal(batchTopic(batchList(page)[0]).value,'⚡ 快问快答');
-  batchPaste(page,'早起 or 熬夜\n甜 or 咸');
-  await page.fire('submit-batch');
+  page.el('quick-add').value='早起 or 熬夜\n甜 or 咸';
+  await page.fire('quick-add','blur');
   assert.equal(page.el('quick-dialog').open,true);
   assert.equal(page.rows().length,1);
   assert.equal(page.el('open-quick').textContent,'⚡ 快问快答（2）');
-  const notes=page.el('quick-grid').children;
+  const notes=page.el('quick-grid').children.slice(0,-1);
   assert.equal(notes.length,2);
-  assert.deepEqual(notes[0].children[0].children.map(node=>node.textContent),['早起',' or ','熬夜']);
+  const [label,input,remove]=notes[0].children;
+  assert.deepEqual(label.children.map(node=>node.textContent),['早起',' or ','熬夜']);
+  label.handlers.click();
+  assert.equal(input.hidden,false);
+  input.value='早睡 or 晚睡';
+  input.handlers.input();
+  await input.handlers.blur();
+  assert.deepEqual(label.children.map(node=>node.textContent),['早睡',' or ','晚睡']);
+  await remove.handlers.click();
+  assert.deepEqual(page.saved().questions,['旧问题','甜 or 咸']);
+  assert.equal(page.saved().questionMeta[1].topic,'⚡ 快问快答');
   page.fire('close-quick');
   page.fire('open-batch');
   assert.deepEqual(batchList(page).map(row=>batchText(row).textContent),['旧问题','']);

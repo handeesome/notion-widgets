@@ -19,11 +19,13 @@
   const settingDrafts = new Map();
   const settingQueued = new Set();
   const copyKeys = new Set(["name", "frontTop", "invitation", "frontBottom", "backTop", "backBottom"]);
+  const equalSetting = (a,b) => Array.isArray(a) && Array.isArray(b)
+    ? a.length === b.length && a.every((value,index) => value === b[index]) : a === b;
   const defaults = window.QUESTION_CARDS || [];
   const eye = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
   let items = [];
   let quickItems = [];
-  let quickNotesSource = null;
+  const quickRows = new Map();
   let revision = -1;
   let ready = false;
   let loading = false;
@@ -155,7 +157,8 @@
   function previewSettings() {
     const value = { ...settings };
     for (const [key, draft] of settingDrafts) value[key] = draft.value;
-    $("widget-preview").contentWindow?.postMessage({ type: "question-preview", settings: value, ready }, location.origin);
+    const topics = window.QuestionPresentation.topicEntries(items.map(item => item.topic));
+    $("widget-preview").contentWindow?.postMessage({ type: "question-preview", settings: value, ready, topics }, location.origin);
   }
   function renderSettings() {
     previewSettings();
@@ -176,7 +179,7 @@
     return enqueue(op, force).then((ok) => {
       settingQueued.delete(key);
       const latest = settingDrafts.get(key);
-      if (ok && latest?.value === op.value) settingDrafts.delete(key);
+      if (ok && equalSetting(latest?.value, op.value)) settingDrafts.delete(key);
       else if (ok && latest) latest.baseValue = op.value;
       renderSettings();
       if (ok && settingDrafts.has(key)) return saveSetting(key);
@@ -189,6 +192,15 @@
     if (data?.type === "question-preview-size" && Number.isFinite(data.height) && data.height >= 320 && data.height <= 1200) {
       $("widget-preview").style.height = `${Math.ceil(data.height)}px`;
       if (Number.isFinite(data.cardTop) && data.cardTop >= 0 && data.cardTop <= 600) $("preview-workspace").style.setProperty("--preview-card-top", `${Math.round(data.cardTop)}px`);
+      return;
+    }
+    if (ready && data?.type === "question-preview-topic-order" && Array.isArray(data.order)) {
+      const available = new Set(window.QuestionPresentation.topicEntries(items.map(item => item.topic)).map(([topic]) => topic));
+      if (data.order.length !== available.size || new Set(data.order).size !== available.size || !data.order.every(topic => available.has(topic))) {
+        previewSettings();
+        return;
+      }
+      if (!equalSetting(data.order, settingDrafts.get("topicOrder")?.value ?? settings.topicOrder)) settingChanged("topicOrder", data.order, true);
       return;
     }
     if (!ready || data?.type !== "question-preview-edit" || typeof data.value !== "string" || data.value.length > 100) return;
@@ -218,7 +230,9 @@
     $("open-topic").disabled = !ready || !!waiting;
     $("open-batch").disabled = !ready;
     $("open-quick").disabled = !ready;
-    $("manage-quick").disabled = !ready || !!waiting;
+    $("quick-retry").hidden = !failed?.quick && failed?.kind !== "load";
+    $("quick-retry").disabled = !!waiting;
+    $("quick-status").textContent = waiting ? "正在保存…" : notice;
     $("close-batch").disabled = !!waiting;
     $("batch-add").disabled = !!waiting;
     $("batch-existing").inert = !!waiting;
@@ -328,19 +342,75 @@
     status();
   }
   function renderQuickNotes() {
-    const source = JSON.stringify(quickItems.map(item => item.text));
-    if (source === quickNotesSource) return;
-    quickNotesSource = source;
-    $("quick-empty").hidden = quickItems.length > 0;
-    $("quick-grid").hidden = quickItems.length === 0;
-    $("quick-grid").replaceChildren(...quickItems.map(item => {
-      const note = document.createElement("article");
-      note.className = "quick-note";
-      const text = document.createElement("p");
-      window.QuestionChoices.render(text, item.text, item.topic);
-      note.append(text);
-      return note;
-    }));
+    const ids = new Set(quickItems.map(item => item.id));
+    for (const [id, row] of quickRows) {
+      if (ids.has(id)) continue;
+      row.note.remove();
+      quickRows.delete(id);
+    }
+    for (const item of quickItems) {
+      const row = quickRows.get(item.id) || createQuickNote(item.id);
+      row.item = item;
+      if (row.text !== item.text) {
+        row.text = item.text;
+        window.QuestionChoices.render(row.label, item.text, item.topic);
+        row.label.setAttribute("aria-label", `修改快问快答：${item.text}`);
+        row.remove.setAttribute("aria-label", `移除快问快答：${item.text}`);
+      }
+    }
+  }
+  function createQuickNote(id) {
+    const note = document.createElement("article");
+    note.className = "quick-note";
+    const label = document.createElement("button");
+    label.type = "button";
+    label.className = "quick-question";
+    const input = document.createElement("textarea");
+    input.rows = 2;
+    input.maxLength = 500;
+    input.hidden = true;
+    input.setAttribute("aria-label", "修改快问快答");
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "quick-remove";
+    remove.textContent = "×";
+    note.append(label, input, remove);
+    $("quick-grid").insertBefore(note, $("quick-add-note"));
+    const row = {note, label, input, remove};
+    quickRows.set(id, row);
+    let baseText;
+    label.addEventListener("click", () => {
+      if (!ready || waiting) return;
+      const draft = drafts.get(id);
+      baseText = draft?.baseText ?? row.item.text;
+      input.value = draft?.text ?? row.item.text;
+      label.hidden = remove.hidden = true;
+      input.hidden = false;
+      input.focus();
+    });
+    input.addEventListener("input", () => {
+      const text = input.value.trim().replace(/\s*\r?\n\s*/g, " ");
+      if (text === baseText) drafts.delete(id);
+      else drafts.set(id, {text, baseText, quick:true});
+    });
+    input.addEventListener("blur", () => {
+      if (input.hidden) return;
+      input.hidden = true;
+      label.hidden = remove.hidden = false;
+      if (drafts.has(id)) return saveDraft(id);
+    });
+    input.addEventListener("keydown", event => {
+      if (event.isComposing || !["Enter", "Escape"].includes(event.key)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.key === "Escape") drafts.delete(id);
+      label.hidden = false;
+      label.focus();
+    });
+    remove.addEventListener("click", () => {
+      if (ready && !waiting) return enqueue({kind:"remove", id, baseText:row.item.text, quick:true});
+    });
+    return row;
   }
   function accept(deck) {
     if (deck.revision !== undefined && deck.revision < revision) return;
@@ -420,8 +490,8 @@
       for (let attempt = 0; attempt < 3; attempt++) {
         if (op.kind === "settings") {
           const latest = window.QuestionPresentation.normalize(deck.settings);
-          if (latest[op.key] === op.value) { accept(deck); return; }
-          if (!force && latest[op.key] !== op.baseValue) throw new Error("这处文案或设置已在别处修改。你的内容已保留，可点重试保存。");
+          if (equalSetting(latest[op.key], op.value)) { accept(deck); return; }
+          if (!force && !equalSetting(latest[op.key], op.baseValue)) throw new Error("这处文案或设置已在别处修改。你的内容已保留，可点重试保存。");
           const result = await cloud.updateSettings(deck.revision, { [op.key]: op.value });
           if (result.status === "ok") { accept(result.deck); return; }
           deck = result.deck; continue;
@@ -437,7 +507,7 @@
     const local = localData();
     if (op.kind === "settings") {
       const latest = window.QuestionPresentation.normalize(local.settings);
-      if (!force && latest[op.key] !== op.baseValue && latest[op.key] !== op.value) throw new Error("这处文案或设置已在别处修改。你的内容已保留，可点重试保存。");
+      if (!force && !equalSetting(latest[op.key], op.baseValue) && !equalSetting(latest[op.key], op.value)) throw new Error("这处文案或设置已在别处修改。你的内容已保留，可点重试保存。");
       localStorage.setItem(KEY, JSON.stringify({ ...local.saved, settings: { ...latest, [op.key]: op.value } }));
       accept(localData()); return;
     }
@@ -453,9 +523,12 @@
         await persistOperation(op, force);
         if (!failed || (failed.kind === op.kind && failed.id === op.id && failed.key === op.key)) { failed = null; notice = "已保存"; }
         if (op.kind === "batch") $("batch-dialog").close();
-        if (op.kind === "add" && $("new-questions").value === op.input) {
-          $("new-questions").value = "";
-          resizeNewQuestions();
+        if (op.kind === "add") {
+          const field = $(op.quick ? "quick-add" : "new-questions");
+          if (field.value === op.input) {
+            field.value = "";
+            if (!op.quick) resizeNewQuestions();
+          }
         }
         if (op.kind === "remove") drafts.delete(op.id);
         return true;
@@ -474,7 +547,7 @@
     const prepare = tail.then(async () => {
       const current = drafts.get(id);
       if (!current) return false;
-      const op = { kind: "update", id, text: current.text, baseText: current.baseText };
+      const op = { kind: "update", id, text: current.text, baseText: current.baseText, quick: current.quick };
       waiting++; status();
       try {
         await persistOperation(op, force);
@@ -525,19 +598,32 @@
   });
   $("close-quick").addEventListener("click", () => quickDialog.close());
   quickDialog.addEventListener("close", syncDialogScroll);
+  function addQuickQuestions() {
+    if (!ready || waiting) return;
+    const input = $("quick-add").value;
+    const texts = [...new Set(input.split(/\r?\n/).map(line => stripBullet(line).trim()).filter(Boolean))];
+    if (!texts.length) return;
+    if (texts.some(text => items.some(item => item.text === text))) {
+      notice = "有重复的问题，请修改后重试。";
+      status();
+      return;
+    }
+    return enqueue({kind:"add", texts, input, topic:QUICK_TOPIC, quick:true});
+  }
+  $("quick-add").addEventListener("blur", addQuickQuestions);
+  $("quick-add").addEventListener("keydown", event => {
+    if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+    event.preventDefault();
+    void addQuickQuestions();
+  });
   function openBatch(scope) {
-    const quickOnly = scope === QUICK_TOPIC;
     batchTopics = [...new Set(["", topicValue(scope), ...items.map(item => topicValue(item.topic))])].sort((a,b) => a.localeCompare(b, "zh-CN"));
-    batchBase = items.filter(item => (item.topic === QUICK_TOPIC) === quickOnly);
+    batchBase = items.filter(item => item.topic !== QUICK_TOPIC);
     batchRows = [];
     $("batch-existing").replaceChildren();
-    $("batch-scope").hidden = quickOnly;
-    $("batch-fixed-scope").hidden = !quickOnly;
-    if (!quickOnly) {
-      const topics = [...new Set(["未分类", ...batchBase.map(item => item.topic || "未分类")])].sort((a,b) => a.localeCompare(b,"zh-CN"));
-      $("batch-scope").replaceChildren(topicOption("", "全部题目"), ...topics.map(topic => topicOption(topic)));
-      $("batch-scope").value = scope;
-    }
+    const topics = [...new Set(["未分类", ...batchBase.map(item => item.topic || "未分类")])].sort((a,b) => a.localeCompare(b,"zh-CN"));
+    $("batch-scope").replaceChildren(topicOption("", "全部题目"), ...topics.map(topic => topicOption(topic)));
+    $("batch-scope").value = scope;
     for (const item of batchBase) createBatchRow(item, item.text);
     filterBatchRows(scope);
     batchDialog.showModal();
@@ -545,7 +631,6 @@
     batchChanged();
   }
   $("open-batch").addEventListener("click", () => openBatch(topicFilter));
-  $("manage-quick").addEventListener("click", () => openBatch(QUICK_TOPIC));
   $("batch-scope").addEventListener("change", () => filterBatchRows($("batch-scope").value));
   batchDialog.addEventListener("close", () => {
     syncDialogScroll();
@@ -600,6 +685,7 @@
   }
   $("retry").addEventListener("click", retryFailed);
   $("batch-retry").addEventListener("click", retryFailed);
+  $("quick-retry").addEventListener("click", retryFailed);
   if (cloudMode) {
     $("connection").textContent = "云端题库";
     try { if (localData().saved?.questions?.length) $("import-local").hidden = false; } catch { /* No local storage is required for cloud use. */ }
@@ -615,6 +701,6 @@
     const poll = setInterval(() => { if (!document.hidden) void refresh(); }, 5000);
     window.addEventListener("beforeunload", () => { unsubscribe?.(); clearInterval(poll); });
   } else window.addEventListener("storage", (event) => { if (event.key === KEY) void refresh(); });
-  window.addEventListener("beforeunload", (event) => { if (drafts.size || settingDrafts.size || waiting || (batchDialog.open && Object.values(batchChanges()).some(list => list.length))) { event.preventDefault(); event.returnValue = ""; } });
+  window.addEventListener("beforeunload", (event) => { if (drafts.size || settingDrafts.size || waiting || $("quick-add").value.trim() || (batchDialog.open && Object.values(batchChanges()).some(list => list.length))) { event.preventDefault(); event.returnValue = ""; } });
   void refresh();
 })();

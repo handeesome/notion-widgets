@@ -146,14 +146,24 @@ begin
   if p_revision is null or p_revision <> d.revision then
     return jsonb_build_object('status', 'conflict', 'deck', question_private.deck_json(d));
   end if;
-  if jsonb_typeof(p_settings) is distinct from 'object' or octet_length(p_settings::text) > 8192 then raise exception 'Invalid settings'; end if;
+  if jsonb_typeof(p_settings) is distinct from 'object' or octet_length(p_settings::text) > 65536 then raise exception 'Invalid settings'; end if;
   for entry in select key, value from jsonb_each(p_settings) loop
-    if entry.key not in ('name', 'frontTop', 'invitation', 'frontBottom', 'backTop', 'backBottom', 'mode', 'theme')
-      or jsonb_typeof(entry.value) is distinct from 'string' or char_length(entry.value #>> '{}') > 100 then raise exception 'Invalid setting'; end if;
-    if entry.key = 'mode' and (entry.value #>> '{}') not in ('box', 'card') then raise exception 'Invalid mode'; end if;
-    if entry.key = 'theme' and (entry.value #>> '{}') not in ('auto', 'light', 'dark') then raise exception 'Invalid theme'; end if;
+    if entry.key = 'topicOrder' then
+      if jsonb_typeof(entry.value) is distinct from 'array' then raise exception 'Invalid topic order'; end if;
+      if jsonb_array_length(entry.value) > 501
+        or exists (select 1 from jsonb_array_elements(entry.value) as topic where jsonb_typeof(topic) <> 'string' or char_length(topic #>> '{}') > 30)
+        or (select count(distinct topic) from jsonb_array_elements(entry.value) as topic) <> jsonb_array_length(entry.value)
+      then raise exception 'Invalid topic order'; end if;
+    else
+      if entry.key not in ('name', 'frontTop', 'invitation', 'frontBottom', 'backTop', 'backBottom', 'mode', 'theme')
+        or jsonb_typeof(entry.value) is distinct from 'string' or char_length(entry.value #>> '{}') > 100 then raise exception 'Invalid setting'; end if;
+      if entry.key = 'mode' and (entry.value #>> '{}') not in ('box', 'card') then raise exception 'Invalid mode'; end if;
+      if entry.key = 'theme' and (entry.value #>> '{}') not in ('auto', 'light', 'dark') then raise exception 'Invalid theme'; end if;
+    end if;
   end loop;
-  if d.settings @> p_settings then return jsonb_build_object('status', 'ok', 'deck', question_private.deck_json(d)); end if;
+  if not exists (select 1 from jsonb_each(p_settings) as patch where d.settings -> patch.key is distinct from patch.value) then
+    return jsonb_build_object('status', 'ok', 'deck', question_private.deck_json(d));
+  end if;
   update public.question_decks set settings = d.settings || p_settings,
     revision = d.revision + 1, last_action = 'settings', updated_at = now()
     where id = p_id returning * into d;

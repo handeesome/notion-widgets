@@ -6,11 +6,28 @@
     mode: "card", theme: "auto",
   });
   function normalize(value = {}) {
-    return Object.fromEntries(Object.entries(defaults).map(([key, fallback]) => {
+    const result = Object.fromEntries(Object.entries(defaults).map(([key, fallback]) => {
       const text = value && typeof value[key] === "string" ? value[key] : fallback;
       return [key, key === "mode" ? (["box", "card"].includes(text) ? text : fallback)
         : key === "theme" ? (["auto", "light", "dark"].includes(text) ? text : fallback) : text.slice(0, 100)];
     }));
+    result.topicOrder = Array.isArray(value?.topicOrder)
+      ? [...new Set(value.topicOrder.filter(topic => typeof topic === "string" && [...topic].length <= 30))].slice(0, 501)
+      : [];
+    return result;
   }
-  window.QuestionPresentation = { defaults, normalize };
+  function topicEntries(topics) {
+    const counts = new Map([["", topics.length]]);
+    for (const topic of topics) {
+      const label = topic || "未分类";
+      counts.set(label, (counts.get(label) || 0) + 1);
+    }
+    return [...counts];
+  }
+  function orderTopics(entries, order) {
+    const counts = new Map(entries);
+    return [...new Set([...order, window.QuestionChoices.topic, ...counts.keys()])]
+      .filter(topic => counts.has(topic)).map(topic => [topic, counts.get(topic)]);
+  }
+  window.QuestionPresentation = { defaults, normalize, topicEntries, orderTopics };
 })();
