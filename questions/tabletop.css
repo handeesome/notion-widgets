@@ -42,8 +42,13 @@
 .topic-choices button:hover { background:var(--soft); }
 .topic-choices button[aria-pressed="true"] { background:var(--soft); border-color:var(--line); color:var(--ink); }
 .topic-choices button:disabled { cursor:default; }
-.preview-topic-list { position:relative; grid-template-columns:minmax(0,1fr); gap:2px; max-height:280px; overflow:auto; overscroll-behavior:contain; }
+.table-preview .table-layout { display:grid; grid-template-columns:minmax(0,1fr) clamp(92px,30%,154px); grid-template-areas:"card topics" "history topics"; align-items:start; column-gap:clamp(8px,2vw,16px); }
+.table-preview .table-cards { grid-area:card; }
+.table-preview .draw-history { grid-area:history; }
+.table-preview .table-face { padding-inline:clamp(12px,4vw,22px); }
+.preview-topic-list { grid-area:topics; position:relative; grid-template-columns:minmax(0,1fr); align-content:start; gap:2px; height:var(--question-card-height); margin:0; padding-inline-start:5px; border-inline-start:1px solid var(--line); overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
 .preview-topic-row { display:flex; align-items:center; min-height:32px; border-radius:5px; color:var(--ink); font-size:12px; }
+.preview-topic-row > span { min-width:0; padding-block:3px; overflow-wrap:anywhere; line-height:1.4; }
 .preview-topic-row:hover { background:var(--soft); }
 .preview-topic-row .topic-handle { position:relative; flex:0 0 32px; width:32px; height:32px; padding:0; border:0; border-radius:5px; touch-action:none; cursor:grab; }
 .topic-handle::before { content:""; position:absolute; inset:8px 11px; width:10px; height:15px; background:radial-gradient(circle,currentColor 1px,transparent 1.5px) 0 0/5px 5px; color:var(--muted); }
