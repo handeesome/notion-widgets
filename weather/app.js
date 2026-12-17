@@ -1,7 +1,7 @@
 import {
   LOCATIONS, REFRESH_INTERVAL_MS, TIMEZONE, fetchOpenMeteo, getForecastDate,
   isUsableWeather, requestWeatherJson,
-} from "./weather-api.mjs";
+} from "./weather-api.mjs?v=2";
 
 const RETRY_INTERVAL_MS = 5000;
 

@@ -1,10 +1,10 @@
 export const LOCATIONS = [
   {
-    id: "xiamen",
-    displayName: "Xiamen",
-    latitude: 24.4798,
-    longitude: 118.0819,
-    caiyunCoordinates: "118.0869,24.4770",
+    id: "shenzhen",
+    displayName: "Shenzhen",
+    latitude: 22.5431,
+    longitude: 114.0579,
+    caiyunCoordinates: "114.0630,22.5404",
   },
   {
     id: "ningbo",

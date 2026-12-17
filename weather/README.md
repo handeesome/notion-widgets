@@ -1,6 +1,6 @@
-# Xiamen & Ningbo Weather Widget
+# Shenzhen & Ningbo Weather Widget
 
-厦门在上，宁波在下。每张卡片显示实时气温、天气状况，以及北京时间当天预报的最高和最低气温，单位为摄氏度。
+深圳在上，宁波在下。每张卡片显示实时气温、天气状况，以及北京时间当天预报的最高和最低气温，单位为摄氏度。
 
 ## 本地预览
 
@@ -23,7 +23,7 @@ python -m http.server 4173
 
 ## 个人域名托管
 
-Notion 嵌入地址是 <https://www.ducenhan.com/widgets/weather/>。页面向同域的 `/widgets/weather/api/xiamen` 和 `/widgets/weather/api/ningbo` 请求天气，由 Cloudflare Worker `notion-widgets` 访问上游服务。纯静态托管时，浏览器直接访问 [Open-Meteo](https://open-meteo.com/)。
+Notion 嵌入地址是 <https://www.ducenhan.com/widgets/weather/>。页面向同域的 `/widgets/weather/api/shenzhen` 和 `/widgets/weather/api/ningbo` 请求天气，由 Cloudflare Worker `notion-widgets` 访问上游服务。纯静态托管时，浏览器直接访问 [Open-Meteo](https://open-meteo.com/)。
 
 ### 启用彩云天气
 
