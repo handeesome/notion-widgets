@@ -9,8 +9,11 @@
 | [`gallery/`](./gallery/) | 支持多种布局、自动播放和在线配置的图片画廊 | Supabase、Supabase JS CDN | [Gallery Widget](./gallery/README.md) |
 | [`weather/`](./weather/) | 深圳与宁波的实时天气及当天最高、最低气温，显示天气不可用时每 5 秒自动重试 | 彩云天气（配置后优先），Open-Meteo 备用 | [Weather Widget](./weather/README.md) |
 | [`questions/`](./questions/) | 小巧的单入口抽牌与多张历史卡组、自动保存管理页、跨设备同步 | Supabase、Supabase JS CDN；可选本地存储模式 | [对话卡组](./questions/README.md) |
+| [`devotional/year-end/`](./devotional/year-end/) | 12 月 30 日年末特别灵修《数算恩典，回顾这一年》 | 静态正文、本地字体，可选诗歌音视频 | [灵修组件](./devotional/README.md) |
 
 ## 本地预览
+
+预览年末灵修时，请在仓库根目录运行 `python -m http.server 4185`，打开 <http://localhost:4185/devotional/year-end/>。页面从上级目录加载共享样式、松枝装饰和字体。诗歌链接默认留空，可在 [hymn.js](./devotional/year-end/hymn.js) 配置。
 
 项目不需要构建。进入任一组件目录并启动静态文件服务器：
 
@@ -48,6 +51,8 @@ python -m http.server 4174
 
 ## 部署与嵌入
 
+年末灵修的 Notion `/embed` 地址为 <https://www.ducenhan.com/widgets/devotional/year-end/>。仓库现有的 Cloudflare 构建会添加 `/widgets/` 前缀。如果自行托管，请保留完整的 `devotional/` 目录。
+
 1. 将仓库部署到 GitHub Pages、Cloudflare Pages 或其他静态托管服务。
 2. 确认目标组件目录可通过 HTTPS 访问，例如 `https://example.com/weather/`。
 3. 在 Notion 中输入 `/embed`，粘贴对应组件的公开地址。
@@ -62,6 +67,7 @@ python -m http.server 4174
 
 ```text
 Notion_Widgets/
+├── devotional/        # 灵修篇目、共享样式、装饰和自托管字体
 ├── gallery/           # 图片画廊与配置页
 ├── weather/           # 双城天气组件
 ├── questions/         # 对话卡组、独立 Dashboard 与云端初始化脚本

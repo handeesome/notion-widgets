@@ -1,0 +1,227 @@
+@font-face {
+  font-family: "Devotional Song";
+  src: url("fonts/noto-serif-sc.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Cormorant;
+  src: url("fonts/cormorant-italic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 500;
+  font-display: swap;
+}
+
+:root {
+  --pine: #354b40;
+  --forest: #46634d;
+  --gold: #a38a58;
+  --ochre: #83662f;
+  --warm: #75654b;
+  --line: #d8d1c2;
+  --ivory: #f6f1e6;
+  --sage: #e9efe8;
+  --gutter: clamp(18px, 7vw, 76px);
+  --space: clamp(34px, 6vw, 52px);
+}
+
+* { box-sizing: border-box; }
+body, p, h1, h2, h3, blockquote, ol { margin: 0; }
+body {
+  background: #ede8dc;
+  color: #3f3a30;
+  font: 500 clamp(1rem, 2.2vw, 1.125rem)/1.95 Georgia, "Devotional Song",
+    "Noto Serif SC", "Songti SC", STSong, SimSun, serif;
+  letter-spacing: .025em;
+  line-break: strict;
+  overflow-wrap: anywhere;
+  -webkit-text-size-adjust: 100%;
+}
+article {
+  max-width: 900px;
+  margin: auto;
+  background: #fffcf6;
+}
+h1, h2, h3, b { color: var(--pine); font-weight: 600; }
+.subtitle, i, .questions span, .practice span {
+  font: italic 500 1.2em/1.2 Cormorant, Georgia, "Times New Roman", serif;
+  letter-spacing: .015em;
+  color: var(--ochre);
+}
+
+/* 封面 */
+header, footer {
+  text-align: center;
+  padding: var(--space) 4%;
+}
+header {
+  position: relative;
+  isolation: isolate;
+  background: var(--ivory);
+  padding-bottom: clamp(26px, 4vw, 38px);
+}
+header::before, header::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 auto auto 0;
+  width: 25%;
+  aspect-ratio: 240 / 194;
+  background: url("bough.svg") no-repeat center / contain;
+}
+header::after { left: auto; right: 0; transform: scaleX(-1); }
+.date {
+  font: 600 clamp(.65rem, 1.6vw, .8rem)/1.7 Georgia, "Times New Roman", serif;
+  letter-spacing: .18em;
+  color: var(--ochre);
+  text-wrap: balance;
+}
+.date span, h1 span, .references span, .credits span { display: inline-block; }
+h1 {
+  font-size: clamp(1.9rem, 5.1vw, 2.875rem);
+  letter-spacing: .075em;
+  line-height: 1.45;
+  margin: .45em 0 .12em;
+}
+.subtitle { font-size: clamp(1.55rem, 4.1vw, 2.2rem); color: #92723b; }
+.ornament {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  color: var(--gold);
+  line-height: 1;
+  margin: 20px auto;
+  font-family: "Segoe UI Symbol", "Apple Symbols", sans-serif;
+}
+.ornament::before, .ornament::after {
+  content: "";
+  width: 70px;
+  height: 1px;
+  background: #c6b389;
+}
+.references, .credits, cite, small {
+  font: normal clamp(.875rem, 1.8vw, .97rem)/1.95 "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: var(--warm);
+}
+.references b { color: var(--forest); font-weight: 500; }
+
+/* 章节 */
+section { padding: var(--space) var(--gutter); }
+.hymn { padding-bottom: 0; }
+h2 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .48em;
+  font-size: clamp(1.25rem, 3.4vw, 1.55rem);
+  letter-spacing: .1em;
+  line-height: 1.5;
+  margin-bottom: 1em;
+}
+h2 svg {
+  width: 1.12em;
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+h2 i { font-size: .94em; }
+h2::after, .scripture h2::before {
+  content: "";
+  height: 1px;
+  background: var(--line);
+  flex: 1;
+  margin-left: .35em;
+}
+section > p + p { margin-top: 1.2em; }
+section > p, li { text-wrap: pretty; }
+.action p, .practice li, footer p { text-wrap: balance; }
+.scripture, .action { background: var(--sage); color: var(--pine); }
+.scripture {
+  text-align: center;
+  padding: clamp(26px, 4vw, 36px) 5%;
+}
+.scripture h2 {
+  font-size: clamp(1rem, 2.5vw, 1.2rem);
+  justify-content: center;
+  margin-bottom: .85em;
+}
+.scripture h2::before, .scripture h2::after {
+  max-width: 54px;
+  margin: 0 .25em;
+  background: #c1b794;
+}
+blockquote p, .blessing {
+  font-size: clamp(1.17rem, 2.7vw, 1.55rem);
+  line-height: 1.8;
+  letter-spacing: .055em;
+  text-wrap: balance;
+}
+cite { display: block; margin-top: .6em; letter-spacing: .12em; }
+.song { text-align: center; margin: 0 auto 1.4em; }
+h3 { font-size: 1.55em; letter-spacing: .14em; line-height: 1.55; }
+.song i { font-size: 1.33em; }
+.credits { margin-top: .5em; }
+.credits span + span::before { content: "·"; margin: 0 .8em; color: var(--gold); }
+audio, video { display: block; margin: 1.5em auto 0; width: 100%; }
+.excerpt {
+  background: var(--ivory);
+  border-left: 2px solid var(--gold);
+  color: var(--pine);
+  padding: 1.15em 1.5em;
+  font-size: 1.08em;
+}
+section:has(.excerpt) { padding-bottom: 0; }
+ol { list-style: none; padding: 0; }
+li { display: grid; grid-template-columns: 2.8em 1fr; }
+.questions span { font-size: 1.65em; }
+.questions li + li {
+  border-top: 1px solid var(--line);
+  margin-top: 1.2em;
+  padding-top: 1.2em;
+}
+.practice {
+  margin: 1.6em 0;
+  padding: .8em 0;
+  border-block: 1px solid #c3cdbc;
+}
+.practice li { align-items: center; padding: .5em 0; grid-template-columns: 3.7em 1fr; }
+.practice span { font-size: 2.7em; font-variant-numeric: lining-nums; line-height: 1; text-align: center; }
+.action p + p { margin-top: .6em; }
+.prayer { background: var(--ivory); }
+.amen { color: var(--ochre); }
+footer { background: var(--pine); color: #fffaf0; }
+footer .ornament { margin-top: 0; color: #dec28d; }
+.blessing { margin-bottom: .7em; }
+footer em { font-size: .92em; }
+footer cite, footer .date { color: #e2c891; }
+footer .date { margin: 2.5em auto .6em; }
+small { color: #d5dcd3; font-size: .77rem; }
+
+@media (max-width: 640px) {
+  :root { --gutter: 5.6vw; }
+  header { padding-top: max(46px, 12vw); }
+  header::before, header::after { width: 21%; }
+  .date { letter-spacing: .12em; }
+  .references { font-size: .8125rem; letter-spacing: 0; }
+  .ornament { margin: 16px auto; }
+  .excerpt { padding: 1em; }
+  .practice li { grid-template-columns: 2.8em 1fr; }
+  .practice span { text-align: left; font-size: 2.6em; }
+}
+@media (max-width: 440px) {
+  header .date { letter-spacing: .1em; }
+  h1 { font-size: clamp(1.4rem, 7.8vw, 1.9rem); }
+  .credits span { display: block; }
+  .credits span + span::before { content: none; }
+  .scripture h2::before, .scripture h2::after { margin: 0; }
+  .questions li { grid-template-columns: 2.25em 1fr; }
+  h2 { gap: .35em; }
+}
+@media (max-width: 330px) {
+  .references b { display: block; }
+  .references p + p { margin-top: .45em; }
+}

@@ -20,7 +20,7 @@
 
 `worker.mjs` 处理 `/widgets/weather/api/*`，其他组件资源仍由 Worker 静态资源提供。生产环境可设置 `CAIYUN_WEATHER_TOKEN` Secret 来优先使用彩云天气。未设置时由 Worker 向 Open-Meteo 取数。配置和验证步骤见[天气组件文档](../weather/README.md)。
 
-`scripts/build-widgets.mjs` 从 Git 已跟踪文件生成 `dist/widgets/{questions,gallery,weather}/`，只打包浏览器资源，排除测试、SQL、文档和忽略文件。`dist` 不提交。可运行 `npm run build`、`npm run deploy:check` 检查打包与 Wrangler 配置。
+`scripts/build-widgets.mjs` 从 Git 已跟踪文件生成 `dist/widgets/{questions,gallery,weather,devotional}/`，只打包浏览器资源和灵修字体许可，排除测试、SQL、文档和忽略文件。灵修入口是 `/widgets/devotional/year-end/`，验证时检查标题及跨域 iframe 加载。`dist` 不提交。可运行 `npm run build`、`npm run deploy:check` 检查打包与 Wrangler 配置。
 
 ## 切换及验证
 

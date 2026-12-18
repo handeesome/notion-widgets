@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const output = resolve(root, 'dist');
-const widgets = new Set(['questions', 'gallery', 'weather']);
+const widgets = new Set(['questions', 'gallery', 'weather', 'devotional']);
 const extensions = new Set(['.html', '.js', '.mjs', '.css', '.svg', '.png', '.jpg', '.jpeg', '.webp', '.woff', '.woff2', '.json']);
 const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean);
 // Delete only the fixed build directory inside this checkout.
@@ -16,7 +16,9 @@ rmSync(output, { recursive: true, force: true });
 let copied = 0;
 for (const path of tracked) {
   const parts = path.split('/');
-  if (!widgets.has(parts[0]) || parts.includes('tests') || !extensions.has(extname(path).toLowerCase())) continue;
+  const fontLicense = /^devotional\/fonts\/OFL-[a-z]+\.txt$/.test(path);
+  if (!widgets.has(parts[0]) || parts.includes('tests')) continue;
+  if (!fontLicense && !extensions.has(extname(path).toLowerCase())) continue;
   const from = resolve(root, path);
   if (!lstatSync(from).isFile() || lstatSync(from).isSymbolicLink()) throw Error('Unsupported asset: ' + path);
   const to = resolve(output, 'widgets', path);
@@ -25,7 +27,7 @@ for (const path of tracked) {
   copied++;
 }
 for (const widget of widgets) {
-  const index = resolve(output, 'widgets', widget, 'index.html');
+  const index = resolve(output, 'widgets', widget, widget === 'devotional' ? 'year-end/index.html' : 'index.html');
   if (!existsSync(index) || !readFileSync(index, 'utf8').includes('<html')) throw Error('Missing widget entry: ' + widget);
 }
 const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
