@@ -14,14 +14,16 @@
 
 ## 诗歌
 
-编辑 [year-end/hymn.js](./year-end/hymn.js) 开头的两个常量，保存后重新发布。
+「今日诗歌」使用 YouTube 隐私增强模式内嵌赞美之泉[《数不尽》现场敬拜 MV](https://www.youtube.com/watch?v=S3I645qD9BI)，由读者点击播放。视频需要 JavaScript 和可访问 YouTube 的网络，加载时浏览器会向第三方发送请求。无法播放时仍可阅读正文。
+
+更换诗歌时，编辑 [year-end/hymn.js](./year-end/hymn.js) 开头的两个常量，并在 [year-end/index.html](./year-end/index.html) 同步修改歌名及署名，保存后重新发布。
 
 ```js
-const hymnVideoUrl = "";
+const hymnVideoUrl = "https://www.youtube.com/watch?v=S3I645qD9BI";
 const hymnAudioUrl = "";
 ```
 
-在引号内填写允许公开播放的 HTTPS 媒体文件直链，例如 MP4 视频或 MP3 音频。普通视频分享页链接无法直接用于原生播放器。优先尝试视频，视频为空或加载失败时尝试音频。读取到媒体元数据后才显示控件，由读者手动播放。两项留空时不请求媒体。外部媒体服务会在加载时接收浏览器请求。
+支持 `https://www.youtube.com/watch?v=视频ID` 和 `https://youtu.be/视频ID`。YouTube 播放器不自动切换到音频。也可填写有权使用的 HTTPS 视频或音频文件直链，使用浏览器原生控件。视频直链为空或加载失败时尝试音频。两项留空时不请求媒体。
 
 ## 维护
 

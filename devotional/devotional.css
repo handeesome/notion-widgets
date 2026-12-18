@@ -196,7 +196,8 @@ h3::before, h3::after {
 .song i { font-size: 1.33em; }
 .credits { margin-top: .65em; font-size: .85em; }
 .credits span + span::before { content: "·"; margin: 0 .8em; color: var(--gold); }
-audio, video { display: block; margin: 1.5em auto 0; width: 100%; }
+.song :is(audio, video, iframe) { display: block; margin: 1.5em auto 0; width: 100%; }
+.song iframe { aspect-ratio: 16 / 9; height: auto; min-height: 200px; border: 0; }
 .pull-quote {
   margin: 1.8em auto;
   max-width: 27em;
