@@ -22,7 +22,7 @@
   --line: #d8d1c2;
   --ivory: #f6f1e6;
   --sage: #e9efe8;
-  --gutter: clamp(18px, 7vw, 76px);
+  --gutter: clamp(18px, 8vw, 98px);
   --space: clamp(34px, 6vw, 52px);
 }
 
@@ -31,9 +31,9 @@ body, p, h1, h2, h3, blockquote, ol { margin: 0; }
 body {
   background: #ede8dc;
   color: #3f3a30;
-  font: 500 clamp(1rem, 2.2vw, 1.125rem)/1.95 Georgia, "Devotional Song",
+  font: 500 clamp(1rem, .89rem + .5vw, 1.125rem)/1.95 Georgia, "Devotional Song",
     "Noto Serif SC", "Songti SC", STSong, SimSun, serif;
-  letter-spacing: .025em;
+  letter-spacing: .035em;
   line-break: strict;
   overflow-wrap: anywhere;
   -webkit-text-size-adjust: 100%;
@@ -59,7 +59,7 @@ header {
   position: relative;
   isolation: isolate;
   background: var(--ivory);
-  padding-bottom: clamp(26px, 4vw, 38px);
+  padding-block: clamp(34px, 5vw, 44px) clamp(22px, 3.5vw, 32px);
 }
 header::before, header::after {
   content: "";
@@ -77,14 +77,24 @@ header::after { left: auto; right: 0; transform: scaleX(-1); }
   color: var(--ochre);
   text-wrap: balance;
 }
-.date span, h1 span, .references span, .credits span { display: inline-block; }
+.date span, .references span, .credits span, .blessing span { display: inline-block; }
 h1 {
-  font-size: clamp(1.9rem, 5.1vw, 2.875rem);
-  letter-spacing: .075em;
-  line-height: 1.45;
-  margin: .45em 0 .12em;
+  font-size: clamp(2rem, 6.5vw, 3.35rem);
+  letter-spacing: .13em;
+  line-height: 1.32;
+  margin: .36em 0 .16em;
 }
-.subtitle { font-size: clamp(1.55rem, 4.1vw, 2.2rem); color: #92723b; }
+h1 span { display: block; }
+/* 让句末逗号悬在四字标题的右侧。 */
+h1 span:first-child { text-indent: 1.26em; }
+h1 span + span {
+  font-size: .69em;
+  font-weight: 500;
+  letter-spacing: .21em;
+  text-indent: .21em;
+  margin-top: .14em;
+}
+.subtitle { font-size: clamp(1.45rem, 4vw, 2rem); color: #896b36; }
 .ornament {
   display: flex;
   align-items: center;
@@ -92,7 +102,7 @@ h1 {
   gap: 14px;
   color: var(--gold);
   line-height: 1;
-  margin: 20px auto;
+  margin: 15px auto;
   font-family: "Segoe UI Symbol", "Apple Symbols", sans-serif;
 }
 .ornament::before, .ornament::after {
@@ -136,13 +146,13 @@ h2::after, .scripture h2::before {
   flex: 1;
   margin-left: .35em;
 }
-section > p + p { margin-top: 1.2em; }
+section > p + p { margin-top: 1.25em; }
 section > p, li { text-wrap: pretty; }
-.action p, .practice li, footer p { text-wrap: balance; }
+.action p, .practice li, footer p, .excerpt { text-wrap: balance; }
 .scripture, .action { background: var(--sage); color: var(--pine); }
 .scripture {
   text-align: center;
-  padding: clamp(26px, 4vw, 36px) 5%;
+  padding: clamp(30px, 5vw, 44px) 5%;
 }
 .scripture h2 {
   font-size: clamp(1rem, 2.5vw, 1.2rem);
@@ -155,18 +165,65 @@ section > p, li { text-wrap: pretty; }
   background: #c1b794;
 }
 blockquote p, .blessing {
-  font-size: clamp(1.17rem, 2.7vw, 1.55rem);
-  line-height: 1.8;
-  letter-spacing: .055em;
+  font-size: clamp(1.125rem, 5.65vw, 1.9rem);
+  line-height: 1.72;
+  letter-spacing: .07em;
+  padding-left: .55em;
   text-wrap: balance;
 }
+blockquote p { font-weight: 600; }
+blockquote p span { display: inline-block; }
+blockquote cite { color: var(--ochre); }
 cite { display: block; margin-top: .6em; letter-spacing: .12em; }
-.song { text-align: center; margin: 0 auto 1.4em; }
-h3 { font-size: 1.55em; letter-spacing: .14em; line-height: 1.55; }
+.song { text-align: center; margin: 0 auto 1.55em; }
+h3 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .65em;
+  font-size: 1.65em;
+  letter-spacing: .14em;
+  line-height: 1.55;
+}
+/* 以五线谱衬托诗名。 */
+h3::before, h3::after {
+  content: "";
+  flex: 1 1 0;
+  max-width: 3em;
+  height: 17px;
+  background: repeating-linear-gradient(#d8c9aa 0 1px, transparent 1px 4px);
+}
 .song i { font-size: 1.33em; }
-.credits { margin-top: .5em; }
+.credits { margin-top: .65em; font-size: .85em; }
 .credits span + span::before { content: "·"; margin: 0 .8em; color: var(--gold); }
 audio, video { display: block; margin: 1.5em auto 0; width: 100%; }
+.pull-quote {
+  margin: 1.8em auto;
+  max-width: 27em;
+  color: var(--pine);
+  font-size: 1.25em;
+  line-height: 1.85;
+  text-align: center;
+  text-wrap: balance;
+}
+.pull-quote::before {
+  content: "“";
+  display: block;
+  font: 3em/.45 Georgia, serif;
+  color: var(--gold);
+  margin-top: .8em;
+}
+@media (min-width: 660px) {
+  .pull-quote span { display: block; }
+}
+.pull-quote::after, .invitation::before {
+  content: "";
+  display: block;
+  width: 3.6em;
+  height: 1px;
+  background: var(--gold);
+  margin: 1em auto 0;
+}
 .excerpt {
   background: var(--ivory);
   border-left: 2px solid var(--gold);
@@ -175,53 +232,114 @@ audio, video { display: block; margin: 1.5em auto 0; width: 100%; }
   font-size: 1.08em;
 }
 section:has(.excerpt) { padding-bottom: 0; }
-ol { list-style: none; padding: 0; }
-li { display: grid; grid-template-columns: 2.8em 1fr; }
-.questions span { font-size: 1.65em; }
+ol, ul { list-style: none; padding: 0; }
+li { display: grid; grid-template-columns: 3.2em 1fr; }
+.questions span, .practice span {
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1;
+}
+.questions span { font-size: 1.7em; }
 .questions li + li {
   border-top: 1px solid var(--line);
-  margin-top: 1.2em;
-  padding-top: 1.2em;
+  margin-top: 1.35em;
+  padding-top: 1.35em;
 }
+
+/* 双人分享 */
+.together { background: #f7efdb; text-align: center; }
+.label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .85em;
+  font-size: .9em;
+  letter-spacing: .14em;
+  color: var(--ochre);
+}
+.label [lang] { font: bold .84em Georgia, serif; letter-spacing: .22em; }
+.label::before, .label::after {
+  content: "";
+  flex: 1 1 0;
+  max-width: 3.6em;
+  aspect-ratio: 62 / 25;
+  background: url("sprig.svg") center / contain no-repeat;
+}
+.label::after { transform: scaleX(-1); }
+.together h2 {
+  display: block;
+  font-size: clamp(1.28rem, 4.8vw, 1.8rem);
+  margin: .42em 0 .28em;
+  text-wrap: balance;
+}
+.optional { font-size: .82em; color: var(--warm); letter-spacing: .13em; }
+.together ul { text-align: left; margin: 1.6em auto; }
+.together li { grid-template-columns: 1.8em 1fr; }
+.together li::before {
+  content: "";
+  width: .48em;
+  height: .48em;
+  margin: .72em 0 0 .2em;
+  border: 1px solid var(--gold);
+  transform: rotate(45deg);
+}
+.together li + li { margin-top: 1em; }
+.invitation { color: var(--pine); font-size: 1.08em; text-wrap: balance; }
+.invitation::before { margin: 0 auto 1.3em; }
+
+/* 年度恩典清单 */
 .practice {
   margin: 1.6em 0;
-  padding: .8em 0;
   border-block: 1px solid #c3cdbc;
 }
-.practice li { align-items: center; padding: .5em 0; grid-template-columns: 3.7em 1fr; }
-.practice span { font-size: 2.7em; font-variant-numeric: lining-nums; line-height: 1; text-align: center; }
+.practice li { align-items: center; padding: 1em 0; grid-template-columns: 4.2em 5em 1fr; }
+.practice li + li { border-top: 1px solid #cbd5c9; }
+.practice b { font-size: 1.12em; letter-spacing: .17em; border-right: 1px solid #bab699; }
+.practice span { font-size: 3.2em; text-align: center; }
 .action p + p { margin-top: .6em; }
 .prayer { background: var(--ivory); }
 .amen { color: var(--ochre); }
 footer { background: var(--pine); color: #fffaf0; }
 footer .ornament { margin-top: 0; color: #dec28d; }
-.blessing { margin-bottom: .7em; }
-footer em { font-size: .92em; }
+.blessing { margin: .85em 0; font-size: clamp(1.36rem, 4.6vw, 2rem); }
+footer em { font-size: .94em; font-style: normal; }
 footer cite, footer .date { color: #e2c891; }
 footer .date { margin: 2.5em auto .6em; }
 small { color: #d5dcd3; font-size: .77rem; }
 
 @media (max-width: 640px) {
   :root { --gutter: 5.6vw; }
-  header { padding-top: max(46px, 12vw); }
+  header { padding-top: max(46px, 10vw); }
   header::before, header::after { width: 21%; }
   .date { letter-spacing: .12em; }
   .references { font-size: .8125rem; letter-spacing: 0; }
-  .ornament { margin: 16px auto; }
+  .ornament { margin: 12px auto; }
   .excerpt { padding: 1em; }
-  .practice li { grid-template-columns: 2.8em 1fr; }
-  .practice span { text-align: left; font-size: 2.6em; }
+  .practice li { grid-template-columns: 3.2em 3.6em 1fr; }
+  .practice b { font-size: 1em; }
+  .practice span { font-size: 2.75em; }
+  .pull-quote { font-size: 1.16em; }
 }
 @media (max-width: 440px) {
   header .date { letter-spacing: .1em; }
-  h1 { font-size: clamp(1.4rem, 7.8vw, 1.9rem); }
+  h1 { font-size: clamp(1.65rem, 9.2vw, 2.1rem); }
   .credits span { display: block; }
   .credits span + span::before { content: none; }
   .scripture h2::before, .scripture h2::after { margin: 0; }
-  .questions li { grid-template-columns: 2.25em 1fr; }
+  .questions li { grid-template-columns: 2.55em 1fr; }
+  .blessing span { display: block; }
   h2 { gap: .35em; }
 }
 @media (max-width: 330px) {
+  header { padding-block: 36px 18px; }
   .references b { display: block; }
-  .references p + p { margin-top: .45em; }
+  .references { line-height: 1.72; }
+  .references p + p { margin-top: .35em; }
+  .label::before, .label::after { display: none; }
+  .practice li { grid-template-columns: 2.85em 2.85em 1fr; }
+}
+@media (max-width: 300px) {
+  blockquote p { padding-left: 0; font-size: 1.07rem; letter-spacing: 0; }
+  .practice li { grid-template-columns: 2.85em 1fr; }
+  .practice b { grid-column: 1 / -1; border: 0; margin-bottom: .35em; }
+  .practice span { text-align: left; }
 }
